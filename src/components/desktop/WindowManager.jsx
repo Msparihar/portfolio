@@ -99,7 +99,8 @@ export default function WindowManager() {
   return (
     <AnimatePresence>
       {windows.map((win) => {
-        const resolvedTitle = getWorldAppTitle(worldId, win.appId, win.title);
+        const resolvedTitle = (worldId && APP_DEFAULTS[win.appId]?.worldWindowTitles?.[worldId])
+          || getWorldAppTitle(worldId, win.appId, win.title);
         const resolvedWindowData = resolvedTitle !== win.title
           ? { ...win, title: resolvedTitle }
           : win;

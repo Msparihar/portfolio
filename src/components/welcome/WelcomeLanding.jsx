@@ -70,7 +70,9 @@ export default function WelcomeLanding({ onEnter }) {
   const handleTileClick = (tile) => {
     if (!tile.appId) return;
     handleEnter();
-    const appId = tile.appId;
+    // The desktop opens the Projects window on entry; a terminal tile would
+    // stack a second window on top, so send it to Projects too.
+    const appId = tile.appId === 'terminal' ? 'filemanager' : tile.appId;
     setTimeout(() => {
       window.dispatchEvent(new CustomEvent('open-app', { detail: { appId } }));
     }, 550);

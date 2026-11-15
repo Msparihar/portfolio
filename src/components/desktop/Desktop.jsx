@@ -16,6 +16,7 @@ import { useSeasonStore } from '@/store/seasonStore';
 import { usePrefsStore } from '@/store/prefsStore';
 import { TooltipProvider } from '@/components/ui/Tooltip';
 import GhibliDock from './GhibliDock';
+import StickyNote from './StickyNote';
 
 // Lazy-loaded — easter egg, not critical path. Silent Suspense fallback.
 const KitsuneMode = lazy(() => import('@/lib/kitsune-mode/KitsuneMode'));
@@ -318,14 +319,14 @@ export default function Desktop({ githubData, initialApp, autoOpen = true }) {
     return () => window.removeEventListener('resize', check);
   }, []);
 
-  // Open initialApp on mount, or terminal by default — gated on autoOpen so the
-  // welcome lock-screen doesn't spawn a window before the user enters.
+  // Open initialApp on mount, or the Projects window by default — gated on
+  // autoOpen so the welcome lock-screen doesn't spawn a window before the user enters.
   useEffect(() => {
     if (!autoOpen) return;
     if (initialApp) {
       openWindow(initialApp);
     } else {
-      openWindow('terminal');
+      openWindow('filemanager');
     }
   }, [autoOpen, initialApp, openWindow]);
 
@@ -583,6 +584,9 @@ export default function Desktop({ githubData, initialApp, autoOpen = true }) {
           {currentWorldConfig.desktopWatermark}
         </div>
       )}
+
+      {/* Intro sticky note — top-right, below windows, clicks pass through */}
+      <StickyNote worldId={currentWorldId} />
 
       {/* Window Manager */}
       <WindowManager />

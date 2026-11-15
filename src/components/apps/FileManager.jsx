@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import portfolioData from '@/config/portfolio.json';
 import { getCurrentWorldId, getWorldFileIcon, createWorldChangeListener, getGhibliPoemFooter } from '@/config/worldContent';
 import PoemFooter from '@/components/welcome/PoemFooter';
@@ -52,24 +52,128 @@ const TILE_GRADIENTS = {
   'featured': 'linear-gradient(135deg, #9fd3e0, #4a93a8)',
 };
 
-function getProjectTileStyle(project, dirId) {
-  if (project.image) {
-    return {
-      backgroundImage: `url(${project.image})`,
-      backgroundSize: 'cover',
-      backgroundPosition: 'center',
-    };
-  }
+function getProjectGradient(project, dirId) {
   const isWeb = project.techStack?.some((t) => webTech.some((wt) => t.includes(wt)));
   const isAi  = project.techStack?.some((t) => aiTech.some((at) => t.includes(at)));
-  if (isAi)  return { background: TILE_GRADIENTS['ai-ml'] };
-  if (isWeb) return { background: TILE_GRADIENTS['web-apps'] };
-  return { background: TILE_GRADIENTS[dirId] ?? TILE_GRADIENTS['all'] };
+  if (isAi)  return TILE_GRADIENTS['ai-ml'];
+  if (isWeb) return TILE_GRADIENTS['web-apps'];
+  return TILE_GRADIENTS[dirId] ?? TILE_GRADIENTS['all'];
+}
+
+const VIDEO_EXT = /\.(webm|mp4|mov|ogv)(\?.*)?$/i;
+
+/**
+ * Card preview: an <img> for stills, a muted looping <video> for clips, and a
+ * gradient + project name when there is no image or the file fails to load.
+ * Videos play only while on screen and never when reduced motion is set
+ * (they then show their first frame).
+ */
+function ProjectPreview({ project, fallbackBackground, hovered, nameStyle }) {
+  const [failed, setFailed] = useState(false);
+  const videoRef = useRef(null);
+  const reducedMotion = usePrefersReducedMotion();
+  const src = project.image;
+  const isVideo = Boolean(src && VIDEO_EXT.test(src));
+  const showMedia = Boolean(src) && !failed;
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !isVideo || failed) return;
+    if (reducedMotion) {
+      video.pause();
+      return;
+    }
+    const play = () => { video.play().catch(() => {}); };
+    if (typeof IntersectionObserver === 'undefined') {
+      play();
+      return;
+    }
+    const io = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) play();
+      else video.pause();
+    }, { threshold: 0.25 });
+    io.observe(video);
+    return () => { io.disconnect(); video.pause(); };
+  }, [isVideo, failed, reducedMotion]);
+
+  const mediaStyle = {
+    position: 'absolute',
+    inset: 0,
+    width: '100%',
+    height: '100%',
+    objectFit: 'cover',
+    display: 'block',
+    transform: hovered ? 'scale(1.04)' : 'scale(1)',
+    transition: 'transform 0.4s ease',
+  };
+
+  return (
+    <div style={{ position: 'absolute', inset: 0, background: fallbackBackground, overflow: 'hidden' }}>
+      {showMedia && isVideo && (
+        <video
+          ref={videoRef}
+          // #t=0.1 makes browsers paint the first frame with preload="metadata"
+          src={`${src}#t=0.1`}
+          muted
+          loop
+          playsInline
+          preload="metadata"
+          aria-hidden="true"
+          onError={() => setFailed(true)}
+          style={mediaStyle}
+        />
+      )}
+      {showMedia && !isVideo && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={src}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailed(true)}
+          style={mediaStyle}
+        />
+      )}
+      {!showMedia && (
+        <div style={{
+          position: 'absolute',
+          inset: 0,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '12px 16px',
+          textAlign: 'center',
+          color: '#fff',
+          textShadow: '0 1px 8px rgba(0, 0, 0, 0.28)',
+          lineHeight: 1.1,
+          overflow: 'hidden',
+          ...nameStyle,
+        }}>
+          {project.name}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Single click opens the project; a double-click opens it once (the second
+ * click of the pair is ignored so the visitor doesn't get two tabs).
+ */
+function useOpenProject(url) {
+  const lastOpenRef = useRef(0);
+  return useCallback(() => {
+    const now = Date.now();
+    if (now - lastOpenRef.current < 600) return;
+    lastOpenRef.current = now;
+    if (url) window.open(url, '_blank', 'noopener,noreferrer');
+  }, [url]);
 }
 
 function ProjectCard({ project, worldId, hovered, onHover }) {
   const isLive = project.live && project.live !== project.github;
   const url = project.live || project.github;
+  const openProject = useOpenProject(url);
   const techTags = (project.techStack || []).slice(0, 3);
   const techOverflow = (project.techStack || []).length - techTags.length;
 
@@ -80,7 +184,8 @@ function ProjectCard({ project, worldId, hovered, onHover }) {
 
   return (
     <div
-      onClick={() => window.open(url, '_blank', 'noopener,noreferrer')}
+      onClick={openProject}
+      onDoubleClick={openProject}
       onMouseEnter={() => onHover(project.name)}
       onMouseLeave={() => onHover(null)}
       style={{
@@ -97,16 +202,16 @@ function ProjectCard({ project, worldId, hovered, onHover }) {
       }}
     >
       <div style={{ position: 'relative', aspectRatio: '16 / 9', overflow: 'hidden' }}>
-        <div style={{
-          position: 'absolute',
-          inset: 0,
-          backgroundImage: project.image ? `url(${project.image})` : 'none',
-          backgroundColor: 'var(--dt-accent-soft)',
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
-          transform: hovered ? 'scale(1.04)' : 'scale(1)',
-          transition: 'transform 0.4s ease',
-        }} />
+        <ProjectPreview
+          project={project}
+          fallbackBackground={getProjectGradient(project, 'all')}
+          hovered={hovered}
+          nameStyle={{
+            fontFamily: 'var(--dt-font-heading, inherit)',
+            fontWeight: 700,
+            fontSize: 24,
+          }}
+        />
         <div style={{
           position: 'absolute',
           inset: 0,
@@ -215,7 +320,7 @@ const linkBtnStyle = {
 function GroveCard({ project, dirId, hovered, onHover }) {
   const isLive = project.live && project.live !== project.github;
   const url = project.live || project.github;
-  const tileStyle = getProjectTileStyle(project, dirId);
+  const openProject = useOpenProject(url);
   const meta = isLive ? 'live' : `${(project.techStack || []).length} skills`;
 
   const openUrl = (e, target) => {
@@ -225,7 +330,8 @@ function GroveCard({ project, dirId, hovered, onHover }) {
 
   return (
     <div
-      onClick={() => window.open(url, '_blank', 'noopener,noreferrer')}
+      onClick={openProject}
+      onDoubleClick={openProject}
       onMouseEnter={() => onHover(project.name)}
       onMouseLeave={() => onHover(null)}
       style={{
@@ -243,12 +349,24 @@ function GroveCard({ project, dirId, hovered, onHover }) {
       }}
     >
       <div style={{
-        width: 54,
-        height: 54,
+        position: 'relative',
+        aspectRatio: '16 / 10',
         borderRadius: 14,
+        overflow: 'hidden',
         flexShrink: 0,
-        ...tileStyle,
-      }} />
+        border: '1px solid var(--sg-card-stroke)',
+      }}>
+        <ProjectPreview
+          project={project}
+          fallbackBackground={getProjectGradient(project, dirId)}
+          hovered={hovered}
+          nameStyle={{
+            fontFamily: 'var(--font-newsreader), Georgia, serif',
+            fontStyle: 'italic',
+            fontSize: 22,
+          }}
+        />
+      </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
         <span style={{
           fontFamily: 'var(--font-geist), system-ui, sans-serif',
@@ -516,7 +634,7 @@ function GroveLayout({ selectedDir, setSelectedDir, projects, poemText, mode, on
         ) : (
           <div style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
             gap: 16,
             padding: '0 24px 24px',
           }}>

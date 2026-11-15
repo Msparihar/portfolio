@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { getWorldAppTitle, isWorldId } from '@/config/worldContent';
+import { getProjectsWindowLayout } from '@/components/desktop/stickyNoteLayout';
 
 const APP_DEFAULTS = {
   terminal: {
@@ -15,6 +16,8 @@ const APP_DEFAULTS = {
     defaultPos: { x: 120, y: 80 },
     defaultSize: { width: 860, height: 580 },
     worldSizes: { ghibli: { width: 1080, height: 684 } },
+    // Titlebar only; the dock, menus and terminal keep the world's app name.
+    worldWindowTitles: { ghibli: 'Projects' },
   },
   logviewer: {
     title: 'Log Viewer',
@@ -110,18 +113,32 @@ export const useWindowStore = create(
 
     const rawWorldId = typeof window !== 'undefined' ? localStorage.getItem('portfolio_world') : null;
     const activeWorldId = rawWorldId && isWorldId(rawWorldId) ? rawWorldId : null;
-    const themedTitle = getWorldAppTitle(activeWorldId, appId, defaults.title);
+    const themedTitle = (activeWorldId && defaults.worldWindowTitles?.[activeWorldId])
+      || getWorldAppTitle(activeWorldId, appId, defaults.title);
 
     const worldSize = activeWorldId && defaults.worldSizes?.[activeWorldId]
       ? defaults.worldSizes[activeWorldId]
       : defaults.defaultSize;
 
     const saved = get().savedPositions[appId];
-    const resolvedSize = opts.size ?? saved?.size ?? { ...worldSize };
+
+    // Projects window, first open with no saved layout: size it from the
+    // viewport so it leaves a right-hand gutter for the desktop sticky note.
+    // The desktop defaults to Ghibli before the world is written to storage.
+    let notedLayout = null;
+    if (appId === 'filemanager' && !opts.size && !opts.position && !saved && typeof window !== 'undefined') {
+      const layoutWorldId = activeWorldId ?? 'ghibli';
+      const layoutSize = defaults.worldSizes?.[layoutWorldId] ?? defaults.defaultSize;
+      notedLayout = getProjectsWindowLayout(layoutWorldId, window.innerWidth, window.innerHeight, layoutSize);
+    }
+
+    const resolvedSize = opts.size ?? saved?.size ?? notedLayout?.size ?? { ...worldSize };
 
     let resolvedPosition;
     if (opts.position) {
       resolvedPosition = opts.position;
+    } else if (notedLayout) {
+      resolvedPosition = notedLayout.position;
     } else if (saved?.position) {
       resolvedPosition = saved.position;
     } else if (typeof window !== 'undefined') {
