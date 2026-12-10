@@ -55,3 +55,12 @@ SEO/ATS: sr-only `<h1>` always in DOM, avatar `aria-label` with real name, JSON-
 - Almanac & some Letters layouts are layout branches, not pure token swaps.
 - Poem footers on windowed apps render at desktop level (fixed), keyed to focused app.
 - Default-world change (`Desktop.jsx` currently defaults `elden-ring`) → make Ghibli consistent with the FOUC script in `layout.jsx`.
+
+## Status Update (2026-12-10)
+- [x] Phase 4 Atmosphere shipped via unified Three.js r187 `WorldBackdropCanvas` (single WebGL context across Ghibli, Obsidian Elden Ring, and GoT regions; wind ripples, clouds, sunbeams, soaring birds, cursor-reactive particles).
+- [x] Replaced static mascots with 12 animated sprite + click-audio mascots across Ghibli (kitsune), Elden Ring (runic silver knight), and all 4 GoT regions (Ghost, Kingsguard, Night's Watch ranger, Obsidian dragon).
+- [x] Added 10 classic 2D anime gouache Ghibli live scenes selectable from ContextMenu / TrayMenu + opt-in Live 3D Ghibli Island wallpaper toggle.
+- [x] Re-skinned Elden Ring to true obsidian pitch-black + silver/pale-gold (removed warm brown palette/wallpaper).
+- [x] Surfaced `/lab/3d` in GhibliDock, IconStrip, ContextMenu, TrayMenu, WebsiteHero, and WebsiteProjects; re-enabled HDR Bloom + Vignette and added GlowMushrooms + LightShafts.
+- [x] Replaced `GlassShimmerOverlay` WebGL canvas with pure CSS sheen to conserve WebGL contexts.
+- [ ] Optional next: wire real AI backend into Whisperwell; upgrade `WorldBackdropCanvas` to WebGPU + TSL compute particles when R3F v10 lands.

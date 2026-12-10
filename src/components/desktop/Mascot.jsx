@@ -1,185 +1,189 @@
 'use client';
 
-import { useEffect, useReducer, useRef, useState } from 'react';
-import Image from 'next/image';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import MascotSpeech, { pickLine } from './MascotSpeech';
 import { WORLD_STORAGE_KEY } from '@/config/worlds';
+import { usePrefsStore } from '@/store/prefsStore';
 
-const BLINK_MS = 160;
-const WAVE_MS = 1200;
-const BLINK_MIN = 4000;
-const BLINK_MAX = 7000;
-const WAVE_MIN = 30000;
-const WAVE_MAX = 60000;
+const AUTO_ANIM_MIN = 22000;
+const AUTO_ANIM_MAX = 38000;
 const BUBBLE_MIN = 45000;
 const BUBBLE_MAX = 90000;
 const BUBBLE_SHOW_MS = 4000;
 
 const rand = (min, max) => min + Math.random() * (max - min);
 
-function reducer(state, action) {
-  switch (action.type) {
-    case 'BLINK':
-      return state.pose === 'idle' ? { pose: 'blink' } : state;
-    case 'WAVE':
-      return state.pose === 'idle' ? { pose: 'wave' } : state;
-    case 'IDLE':
-      return { pose: 'idle' };
-    default:
-      return state;
-  }
-}
-
 function readWorldId() {
   if (typeof localStorage === 'undefined') return null;
   return localStorage.getItem(WORLD_STORAGE_KEY) || null;
 }
 
-export default function Mascot({ poses, idleFrames = [], alt, size = 112 }) {
-  const [state, dispatch] = useReducer(reducer, { pose: 'idle' });
-  const [idleFrame, setIdleFrame] = useState(0);
-  const timersRef = useRef([]);
-  const prefersReducedRef = useRef(false);
-  const lastInteractRef = useRef(0);
+export default function Mascot({ idle, poses, animations = [], alt, size = 120 }) {
+  const mascotSoundEnabled = usePrefsStore((s) => s.mascotSoundEnabled);
+  const reduced = useReducedMotion();
 
+  const [activeAnim, setActiveAnim] = useState(null); // { anim, frame }
   const [bubbleText, setBubbleText] = useState(null);
   const [hovered, setHovered] = useState(false);
 
-  const reduced = useReducedMotion();
-  const hasIdleLoop = idleFrames.length > 1;
+  const animTimerRef = useRef(null);
+  const autoTimerRef = useRef(null);
+  const bubbleTimerRef = useRef(null);
+  const bubbleHideRef = useRef(null);
+  const audioRef = useRef(null);
+  const nextIndexRef = useRef(0);
+  const playingRef = useRef(false);
+  const lastClickRef = useRef(0);
 
-  useEffect(() => {
-    if (!hasIdleLoop) return;
-    idleFrames.forEach((src) => {
-      const image = new window.Image();
-      image.src = src;
-    });
-  }, [hasIdleLoop, idleFrames]);
+  const restingSrc = idle || poses?.idle || null;
+  const hasAnimations = Array.isArray(animations) && animations.length > 0;
+  const animKey = animations.map((a) => a.id).join('|');
 
-  useEffect(() => {
-    if (!hasIdleLoop || reduced || state.pose !== 'idle') {
-      setIdleFrame(0);
-      return undefined;
+  const stopAudio = useCallback(() => {
+    if (audioRef.current) {
+      try {
+        audioRef.current.pause();
+        audioRef.current.currentTime = 0;
+      } catch { /* ignore */ }
+      audioRef.current = null;
     }
+  }, []);
 
-    let timer = null;
-    let frame = 0;
-    const stop = () => {
-      if (timer !== null) window.clearTimeout(timer);
-      timer = null;
-    };
-    const start = () => {
-      stop();
-      if (document.hidden) return;
-      frame = 0;
-      setIdleFrame(0);
-      const advance = () => {
-        frame = (frame + 1) % idleFrames.length;
-        setIdleFrame(frame);
-        timer = window.setTimeout(advance, frame === 0 ? 5_000 : 160);
-      };
-      timer = window.setTimeout(advance, 900);
-    };
+  const stopAnim = useCallback(() => {
+    if (animTimerRef.current !== null) {
+      window.clearInterval(animTimerRef.current);
+      animTimerRef.current = null;
+    }
+    playingRef.current = false;
+    setActiveAnim(null);
+  }, []);
 
-    start();
-    document.addEventListener('visibilitychange', start);
-    return () => {
-      stop();
-      document.removeEventListener('visibilitychange', start);
-    };
-  }, [hasIdleLoop, idleFrames, reduced, state.pose]);
-
-  // Random blink / wave loop + speech bubble loop
+  // Preload active character's sprite strips lazily when the character changes
   useEffect(() => {
-    const mq = typeof window !== 'undefined' && window.matchMedia
-      ? window.matchMedia('(prefers-reduced-motion: reduce)')
-      : null;
-    prefersReducedRef.current = !!mq?.matches;
+    stopAnim();
+    stopAudio();
+    nextIndexRef.current = 0;
+    if (!hasAnimations) return undefined;
 
-    const onChange = (e) => { prefersReducedRef.current = e.matches; };
-    mq?.addEventListener?.('change', onChange);
-
-    const clearAll = () => {
-      timersRef.current.forEach(clearTimeout);
-      timersRef.current = [];
+    const preloads = animations.map((a) => {
+      const img = new window.Image();
+      img.decoding = 'async';
+      img.src = a.strip;
+      return img;
+    });
+    return () => {
+      preloads.length = 0;
     };
+  }, [animKey, hasAnimations, stopAnim, stopAudio]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    const scheduleBlink = () => {
-      if (prefersReducedRef.current) return;
-      const t = setTimeout(() => {
-        dispatch({ type: 'BLINK' });
-        const t2 = setTimeout(() => {
-          dispatch({ type: 'IDLE' });
-          scheduleBlink();
-        }, BLINK_MS);
-        timersRef.current.push(t2);
-      }, rand(BLINK_MIN, BLINK_MAX));
-      timersRef.current.push(t);
-    };
+  const showBubble = useCallback((wId = null) => {
+    const line = pickLine(wId ?? readWorldId());
+    setBubbleText(line);
+    if (bubbleHideRef.current) window.clearTimeout(bubbleHideRef.current);
+    bubbleHideRef.current = window.setTimeout(() => setBubbleText(null), BUBBLE_SHOW_MS);
+  }, []);
 
-    const scheduleWave = () => {
-      if (prefersReducedRef.current) return;
-      const t = setTimeout(() => {
-        dispatch({ type: 'WAVE' });
-        const t2 = setTimeout(() => {
-          dispatch({ type: 'IDLE' });
-          scheduleWave();
-        }, WAVE_MS);
-        timersRef.current.push(t2);
-      }, rand(WAVE_MIN, WAVE_MAX));
-      timersRef.current.push(t);
-    };
+  const playAnimation = useCallback(
+    (withSound = false) => {
+      if (!hasAnimations || reduced || document.hidden) return;
+      stopAnim();
+      stopAudio();
 
-    const showBubble = (wId) => {
-      const line = pickLine(wId ?? readWorldId());
-      setBubbleText(line);
-      const t = setTimeout(() => setBubbleText(null), BUBBLE_SHOW_MS);
-      timersRef.current.push(t);
+      const idx = nextIndexRef.current % animations.length;
+      nextIndexRef.current = (idx + 1) % animations.length;
+      const anim = animations[idx];
+      const totalFrames = anim.frames || 9;
+      const frameMs = Math.round(1000 / (anim.fps || 5));
+
+      playingRef.current = true;
+      let frame = 0;
+      setActiveAnim({ anim, frame: 0 });
+
+      if (withSound && mascotSoundEnabled && anim.audio) {
+        try {
+          const el = new Audio(anim.audio);
+          el.volume = 0.5;
+          audioRef.current = el;
+          el.play().catch(() => {});
+        } catch { /* audio blocked or unavailable */ }
+      }
+
+      animTimerRef.current = window.setInterval(() => {
+        frame += 1;
+        if (frame >= totalFrames) {
+          stopAnim();
+        } else {
+          setActiveAnim({ anim, frame });
+        }
+      }, frameMs);
+    },
+    [animations, hasAnimations, mascotSoundEnabled, reduced, stopAnim, stopAudio]
+  );
+
+  // Silent periodic auto-idle animation + speech bubble loop
+  useEffect(() => {
+    if (reduced) return undefined;
+
+    const scheduleAutoAnim = () => {
+      autoTimerRef.current = window.setTimeout(() => {
+        if (!playingRef.current && !document.hidden) {
+          playAnimation(false);
+        }
+        scheduleAutoAnim();
+      }, rand(AUTO_ANIM_MIN, AUTO_ANIM_MAX));
     };
 
     const scheduleBubble = () => {
-      if (prefersReducedRef.current) return;
-      const t = setTimeout(() => {
-        showBubble(null);
+      bubbleTimerRef.current = window.setTimeout(() => {
+        if (!document.hidden) showBubble(null);
         scheduleBubble();
       }, rand(BUBBLE_MIN, BUBBLE_MAX));
-      timersRef.current.push(t);
     };
 
-    if (!hasIdleLoop) scheduleBlink();
-    scheduleWave();
+    if (hasAnimations) scheduleAutoAnim();
     scheduleBubble();
 
     const onExternalTrigger = () => {
-      dispatch({ type: 'WAVE' });
-      const t = setTimeout(() => dispatch({ type: 'IDLE' }), WAVE_MS);
-      timersRef.current.push(t);
+      playAnimation(false);
       showBubble(null);
     };
+    const onVisibility = () => {
+      if (document.hidden) {
+        stopAnim();
+        stopAudio();
+      }
+    };
+
     window.addEventListener('mascot-clicked', onExternalTrigger);
+    document.addEventListener('visibilitychange', onVisibility);
 
     return () => {
-      clearAll();
+      if (autoTimerRef.current) window.clearTimeout(autoTimerRef.current);
+      if (bubbleTimerRef.current) window.clearTimeout(bubbleTimerRef.current);
+      if (bubbleHideRef.current) window.clearTimeout(bubbleHideRef.current);
+      stopAnim();
+      stopAudio();
       window.removeEventListener('mascot-clicked', onExternalTrigger);
-      mq?.removeEventListener?.('change', onChange);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [hasIdleLoop]);
+  }, [hasAnimations, playAnimation, reduced, showBubble, stopAnim, stopAudio]);
 
-  if (!poses || !poses.idle) return null;
+  if (!restingSrc) return null;
 
-  const handleInteract = () => {
+  const handleClick = (e) => {
+    e.stopPropagation();
     const now = Date.now();
-    if (now - lastInteractRef.current < 1200) return;
-    lastInteractRef.current = now;
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('mascot-clicked'));
-    }
+    if (now - lastClickRef.current < 400) return;
+    lastClickRef.current = now;
+    playAnimation(true);
+    showBubble(null);
   };
 
-  if (process.env.NODE_ENV !== 'production' && state.pose !== 'idle' && !poses[state.pose]) {
-    console.warn(`[Mascot] missing sprite for pose "${state.pose}", falling back to idle`);
-  }
+  const framesCount = activeAnim?.anim?.frames || 9;
+  const posPercent = activeAnim && framesCount > 1
+    ? (activeAnim.frame / (framesCount - 1)) * 100
+    : 0;
 
   return (
     <div
@@ -215,19 +219,16 @@ export default function Mascot({ poses, idleFrames = [], alt, size = 112 }) {
             pointerEvents: 'none',
             backdropFilter: 'blur(4px)',
             WebkitBackdropFilter: 'blur(4px)',
-            opacity: reduced ? 1 : undefined,
           }}
         >
-          {alt}
+          {alt} · click
         </div>
       )}
 
       <button
         type="button"
-        aria-label={alt || 'Friendly mascot — click to wave'}
-        onMouseEnter={handleInteract}
-        onClick={handleInteract}
-        className="mascot-bob"
+        aria-label={alt ? `${alt} — click to animate` : 'Animated mascot — click to interact'}
+        onClick={handleClick}
         style={{
           position: 'absolute',
           inset: 0,
@@ -237,58 +238,40 @@ export default function Mascot({ poses, idleFrames = [], alt, size = 112 }) {
           border: 'none',
           padding: 0,
           cursor: 'pointer',
-          animation: hasIdleLoop ? 'none' : 'mascot-bob 3.6s ease-in-out infinite',
           filter: 'var(--dt-mascot-shadow, drop-shadow(0 6px 12px rgba(0,0,0,0.35)))',
+          transform: hovered && !reduced ? 'scale(1.04)' : 'scale(1)',
+          transition: 'transform 160ms ease',
         }}
       >
-        {hasIdleLoop && (
-          <Image
-            src={idleFrames[idleFrame]}
+        {activeAnim ? (
+          <div
+            aria-hidden="true"
+            style={{
+              width: '100%',
+              height: '100%',
+              backgroundImage: `url(${activeAnim.anim.strip})`,
+              backgroundRepeat: 'no-repeat',
+              backgroundSize: `${framesCount * 100}% 100%`,
+              backgroundPosition: `${posPercent}% 0%`,
+              pointerEvents: 'none',
+            }}
+          />
+        ) : (
+          <img
+            src={restingSrc}
             alt=""
             width={size}
             height={size}
-            priority
-            unoptimized
             draggable={false}
             style={{
-              position: 'absolute',
-              inset: 0,
               width: '100%',
               height: '100%',
               objectFit: 'contain',
-              opacity: state.pose === 'idle' ? 1 : 0,
-              transition: 'opacity 100ms ease',
+              display: 'block',
               pointerEvents: 'none',
             }}
           />
         )}
-        {['idle', 'blink', 'wave'].map((pose) => {
-          if (pose === 'idle' && hasIdleLoop) return null;
-          const src = poses[pose];
-          if (!src) return null;
-          const isActive = state.pose === pose;
-          return (
-            <Image
-              key={pose}
-              src={src}
-              alt=""
-              width={size}
-              height={size}
-              priority={pose === 'idle'}
-              draggable={false}
-              style={{
-                position: 'absolute',
-                inset: 0,
-                width: '100%',
-                height: '100%',
-                objectFit: 'contain',
-                opacity: isActive ? 1 : 0,
-                transition: 'opacity 140ms ease',
-                pointerEvents: 'none',
-              }}
-            />
-          );
-        })}
       </button>
     </div>
   );

@@ -36,8 +36,11 @@ const DEFAULTS = {
   animateWallpaper: true,
   // v0.8 ContextMenu additions
   mascotVisible: true,
+  mascotSoundEnabled: true,
   kitsuneModeEnabled: false,
   atmosphereEnabled: true,
+  ghibliSceneIndex: 0,
+  live3DWallpaper: false,
 };
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -68,8 +71,11 @@ export const usePrefsStore = create(
       pinnedWallpaperId: DEFAULTS.pinnedWallpaperId,
       animateWallpaper: DEFAULTS.animateWallpaper,
       mascotVisible: DEFAULTS.mascotVisible,
+      mascotSoundEnabled: DEFAULTS.mascotSoundEnabled,
       kitsuneModeEnabled: DEFAULTS.kitsuneModeEnabled,
       atmosphereEnabled: DEFAULTS.atmosphereEnabled,
+      ghibliSceneIndex: DEFAULTS.ghibliSceneIndex,
+      live3DWallpaper: DEFAULTS.live3DWallpaper,
 
       setHeadingFont: (font) => {
         if (!HEADING_FONTS.includes(font)) return;
@@ -113,12 +119,32 @@ export const usePrefsStore = create(
         set((state) => ({ mascotVisible: !state.mascotVisible }));
       },
 
+      toggleMascotSound: () => {
+        set((state) => ({ mascotSoundEnabled: !state.mascotSoundEnabled }));
+      },
+
       toggleKitsuneMode: () => {
         set((state) => ({ kitsuneModeEnabled: !state.kitsuneModeEnabled }));
       },
 
       toggleAtmosphere: () => {
         set((state) => ({ atmosphereEnabled: !state.atmosphereEnabled }));
+      },
+
+      setGhibliSceneIndex: (index) => {
+        const n = ((Number(index) || 0) % 10 + 10) % 10;
+        set({ ghibliSceneIndex: n, pinnedWallpaperId: 'auto' });
+      },
+
+      nextGhibliScene: () => {
+        set((state) => ({
+          ghibliSceneIndex: ((state.ghibliSceneIndex ?? 0) + 1) % 10,
+          pinnedWallpaperId: 'auto',
+        }));
+      },
+
+      toggleLive3DWallpaper: () => {
+        set((state) => ({ live3DWallpaper: !state.live3DWallpaper }));
       },
 
       // Call once on mount to rehydrate CSS vars from persisted state.
@@ -133,6 +159,15 @@ export const usePrefsStore = create(
       onRehydrateStorage: () => (state) => {
         if (state && state.atmosphereEnabled === undefined) {
           state.atmosphereEnabled = DEFAULTS.atmosphereEnabled;
+        }
+        if (state && state.mascotSoundEnabled === undefined) {
+          state.mascotSoundEnabled = DEFAULTS.mascotSoundEnabled;
+        }
+        if (state && state.ghibliSceneIndex === undefined) {
+          state.ghibliSceneIndex = DEFAULTS.ghibliSceneIndex;
+        }
+        if (state && state.live3DWallpaper === undefined) {
+          state.live3DWallpaper = DEFAULTS.live3DWallpaper;
         }
       },
     }

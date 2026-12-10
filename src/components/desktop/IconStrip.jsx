@@ -18,6 +18,7 @@ const STRIP_ITEMS = [
   { appId: 'gallery',     icon: '🖼️', label: 'Gallery'     },
   { appId: 'journal',     icon: '📖', label: 'Journal'     },
   { appId: 'codex',       icon: '📖', label: 'Codex'       },
+  { appId: 'lab3d',       icon: '🏝️', label: '3D Lab'      },
   { appId: 'about',       icon: '👤', label: 'About'       },
   { appId: 'mail',        icon: '✉️', label: 'Contact'     },
   { appId: 'resume',      icon: '📄', label: 'Resume'      },
@@ -36,6 +37,10 @@ export default function IconStrip() {
   const handleClick = (action) => {
     if (action === 'resume') {
       window.open('/resume.pdf', '_blank', 'noopener,noreferrer');
+      return;
+    }
+    if (action === 'lab3d') {
+      window.location.href = '/lab/3d';
       return;
     }
     openWindow(action);

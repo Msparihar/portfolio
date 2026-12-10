@@ -69,6 +69,10 @@ export default function WelcomeLanding({ onEnter }) {
 
   const handleTileClick = (tile) => {
     if (!tile.appId) return;
+    if (tile.appId === 'lab3d') {
+      window.location.href = '/lab/3d';
+      return;
+    }
     handleEnter();
     // The desktop opens the Projects window on entry; a terminal tile would
     // stack a second window on top, so send it to Projects too.

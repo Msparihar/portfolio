@@ -11,6 +11,32 @@ Status legend:
 
 ---
 
+## 2026-12-10 — Animated Mascots, 10 Live Ghibli Scenes, Obsidian Elden Ring & Three.js r187
+
+🟢 **Animated sprite + click-audio mascots across all worlds:**
+- Replaced static themed corner mascots with 12 Nano Banana 3 9-frame transparent WebP sprite strips + decoded spectrogram MP3 audio clips (`Mascot.jsx`, `worlds.js`).
+- Ghibli: Chibi Kitsune (5 animations: Happy Hop, Spirit Chime, Tiny Sneeze, Playful Pounce, Sleepy Nap).
+- Elden Ring: Chibi Runic Silver Knight (3 cohesive animations: Sword Flourish, Site of Grace Rest, Crimson Flask Heal — no fox).
+- Game of Thrones: Ghost direwolf (North), Golden Kingsguard knight (King's Landing), Night's Watch ranger (Night's Watch), Obsidian dragon (Dragonstone).
+- Silent periodic idle animations + click-to-play audio with a Mute/Unmute toggle in ContextMenu & TrayMenu.
+
+🟢 **10 Authentic Studio Ghibli Live Scenes + Three.js r187 Living World Backdrop:**
+- Upgraded `three` to `0.187.0`, `@react-three/fiber` to `9.8.2`, `@react-three/drei` to `10.7.9`, and `@react-three/postprocessing` to `3.2.2`.
+- Generated 10 classic 2D anime gouache Ghibli landscapes selectable from right-click / tray menus (`GHIBLI_SCENES`) with smooth shader crossfades.
+- Built unified `WorldBackdropCanvas.jsx` (meadow wind ripples, drifting clouds, sunlit godrays, soaring animated Ghibli birds, cursor-reactive pollen/embers/snow/petals, mouse parallax).
+- Converted `GlassShimmerOverlay.jsx` from a dedicated WebGL context to pure CSS.
+
+🟢 **Obsidian Black Elden Ring Theme:**
+- Replaced warm brown Elden Ring palette and wallpaper with a true pitch-black obsidian + cool silver-graphite + pale-gold theme.
+
+🟢 **Surfaced & Polished 3D Ghibli Island (`/lab/3d`) + Website Mode:**
+- Added 3D Island launchers to `GhibliDock`, `IconStrip`, `ContextMenu`, `TrayMenu`, `WebsiteHero`, and `WebsiteProjects`.
+- Added opt-in **3D Island Backdrop** toggle in Ghibli desktop.
+- Re-enabled HDR `Bloom` + `Vignette` and added `GlowMushrooms` + `LightShafts` in `/lab/3d/Scene.jsx`.
+- Added lightweight cursor-reactive `WebsiteHeroCanvas` to Website Mode.
+
+---
+
 ## 2026-04-28 — Weather system
 
 🟡 **Decoupled weather from wallpaper.** Weather is now its own subsystem with its own

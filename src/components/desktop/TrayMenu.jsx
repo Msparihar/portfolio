@@ -37,7 +37,10 @@ function useFormattedDateTime() {
 export default function TrayMenu({ x, y, onClose }) {
   const menuRef = useRef(null);
   const mascotVisible = usePrefsStore((s) => s.mascotVisible);
+  const mascotSoundEnabled = usePrefsStore((s) => s.mascotSoundEnabled);
   const toggleMascotVisible = usePrefsStore((s) => s.toggleMascotVisible);
+  const toggleMascotSound = usePrefsStore((s) => s.toggleMascotSound);
+  const nextGhibliScene = usePrefsStore((s) => s.nextGhibliScene);
   const [worldId, setWorldId] = useState(null);
   const [focusedIndex, setFocusedIndex] = useState(-1);
   const [showWorlds, setShowWorlds] = useState(false);
@@ -75,11 +78,24 @@ export default function TrayMenu({ x, y, onClose }) {
     onClose();
   }, [toggleMascotVisible, onClose]);
 
+  const handleToggleSound = useCallback(() => {
+    toggleMascotSound();
+    onClose();
+  }, [toggleMascotSound, onClose]);
+
+  const handleNextScene = useCallback(() => {
+    nextGhibliScene();
+    onClose();
+  }, [nextGhibliScene, onClose]);
+
   // Items (no dead actions — every item maps to something that exists)
   const items = [
     { id: 'worlds', label: 'Switch World…', icon: '🌍', submenu: true },
-    { id: 'about', label: 'About this Portfolio', icon: 'ℹ️', action: handleAbout },
+    ...(worldId === 'ghibli' ? [{ id: 'next-scene', label: 'Next Ghibli Scene', icon: '🎨', action: handleNextScene }] : []),
+    { id: 'lab3d', label: 'Explore 3D Island', icon: '🏝️', action: () => { window.location.href = '/lab/3d'; } },
     { id: 'mascot', label: mascotVisible ? 'Hide Mascot' : 'Show Mascot', icon: mascotVisible ? '👁️' : '🙈', action: handleToggleMascot },
+    { id: 'sound', label: mascotSoundEnabled ? 'Mute Mascot Sound' : 'Unmute Mascot Sound', icon: mascotSoundEnabled ? '🔊' : '🔇', action: handleToggleSound },
+    { id: 'about', label: 'About this Portfolio', icon: 'ℹ️', action: handleAbout },
   ];
 
   const closeSubmenu = useCallback(() => {

@@ -1,54 +1,10 @@
 'use client';
 
-import { useRef, useEffect, useMemo } from 'react';
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import * as THREE from 'three';
-import glassShimmerGlsl from '@/shaders/glassShimmer.js';
-
-const VERTEX = `
-varying vec2 vUv;
-void main() {
-  vUv = uv;
-  gl_Position = vec4(position.xy, 0.0, 1.0);
-}
-`;
-
-function ShimmerPlane() {
-  const meshRef = useRef(null);
-  const { size } = useThree();
-
-  const material = useMemo(() => {
-    return new THREE.ShaderMaterial({
-      vertexShader: VERTEX,
-      fragmentShader: glassShimmerGlsl,
-      uniforms: {
-        u_time: { value: 0 },
-        u_resolution: { value: new THREE.Vector2(size.width, size.height) },
-        u_color: { value: new THREE.Color('#ffffff') },
-      },
-      transparent: true,
-      depthWrite: false,
-      depthTest: false,
-    });
-  }, [size.width, size.height]);
-
-  useEffect(() => {
-    material.uniforms.u_resolution.value.set(size.width, size.height);
-  }, [size.width, size.height, material]);
-
-  useFrame(({ clock }) => {
-    material.uniforms.u_time.value = clock.getElapsedTime();
-  });
-
-  return (
-    <mesh ref={meshRef}>
-      <planeGeometry args={[2, 2]} />
-      <primitive object={material} attach="material" />
-    </mesh>
-  );
-}
-
-export default function GlassShimmerOverlay({ style }) {
+/**
+ * Pure CSS diagonal glass sheen for the Ghibli Conservatory FileManager mode.
+ * Replaces a dedicated WebGL context so GPU resources stay focused on the main world backdrop.
+ */
+export default function GlassShimmerOverlay() {
   return (
     <div
       aria-hidden="true"
@@ -56,19 +12,28 @@ export default function GlassShimmerOverlay({ style }) {
         position: 'absolute',
         inset: 0,
         pointerEvents: 'none',
-        opacity: 0.85,
-        mixBlendMode: 'screen',
-        ...style,
+        zIndex: 10,
+        overflow: 'hidden',
+        borderRadius: 'inherit',
       }}
     >
-      <Canvas
-        gl={{ alpha: true, antialias: false, powerPreference: 'low-power' }}
-        camera={{ near: 0.1, far: 10 }}
-        style={{ width: '100%', height: '100%' }}
-        dpr={[1, 1]}
-      >
-        <ShimmerPlane />
-      </Canvas>
+      <div
+        style={{
+          position: 'absolute',
+          inset: '-40%',
+          background:
+            'linear-gradient(120deg, transparent 36%, rgba(255, 250, 232, 0.14) 48%, rgba(255, 255, 255, 0.22) 50%, rgba(255, 250, 232, 0.10) 52%, transparent 64%)',
+          mixBlendMode: 'screen',
+          animation: 'sg-glass-sheen 9s ease-in-out infinite',
+        }}
+      />
+      <style jsx>{`
+        @keyframes sg-glass-sheen {
+          0%   { transform: translateX(-35%) translateY(-10%); opacity: 0.35; }
+          50%  { transform: translateX(35%) translateY(10%); opacity: 0.75; }
+          100% { transform: translateX(-35%) translateY(-10%); opacity: 0.35; }
+        }
+      `}</style>
     </div>
   );
 }

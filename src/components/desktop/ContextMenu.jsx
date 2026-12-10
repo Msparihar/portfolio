@@ -10,7 +10,7 @@ import {
   getWorldMenuPrefix,
   createWorldChangeListener,
 } from '@/config/worldContent';
-import { WORLDS, applyWorldWithTransition, normalizeWallpaper } from '@/config/worlds';
+import { WORLDS, GHIBLI_SCENES, applyWorldWithTransition, normalizeWallpaper } from '@/config/worlds';
 import { useSeasonStore } from '@/store/seasonStore';
 
 /**
@@ -23,7 +23,9 @@ function buildMenuModel(ctx) {
   const isPinned = prefs.pinnedWallpaperId && prefs.pinnedWallpaperId !== 'auto';
   const pinIcon = isPinned ? '📌' : '📍';
   const mascotIcon = prefs.mascotVisible ? '👁️' : '🙈';
+  const soundIcon = prefs.mascotSoundEnabled ? '🔊' : '🔇';
   const kitsuneIcon = prefs.kitsuneModeEnabled ? '🦊' : '🐾';
+  const live3DIcon = prefs.live3DWallpaper ? '🌿' : '🏝️';
 
   return [
     { label: 'Open Terminal', action: actions.openTerminal, icon: getWorldIcon(worldId, 'terminal', '🖥️', 'Terminal').icon },
@@ -47,6 +49,29 @@ function buildMenuModel(ctx) {
         active: worldId === world.id,
       })),
     },
+    ...(worldId === 'ghibli' ? [
+      {
+        label: 'Ghibli Live Scene',
+        icon: '🎨',
+        keepOpen: true,
+        submenu: GHIBLI_SCENES.map((scene, idx) => ({
+          label: scene.name,
+          icon: '🏞️',
+          action: () => actions.selectGhibliScene(idx),
+          active: !prefs.live3DWallpaper && prefs.ghibliSceneIndex === idx,
+        })),
+      },
+      {
+        label: prefs.live3DWallpaper ? 'Use 2D Live Backdrop' : 'Use 3D Island Backdrop',
+        action: actions.toggleLive3DWallpaper,
+        icon: live3DIcon,
+      },
+    ] : []),
+    {
+      label: 'Explore 3D Island…',
+      action: actions.open3DLab,
+      icon: '🏝️',
+    },
     {
       label: isPinned ? 'Unpin Wallpaper' : 'Pin Current Wallpaper',
       action: actions.togglePinWallpaper,
@@ -56,6 +81,11 @@ function buildMenuModel(ctx) {
       label: prefs.mascotVisible ? 'Hide Mascot' : 'Show Mascot',
       action: actions.toggleMascotVisible,
       icon: mascotIcon,
+    },
+    {
+      label: prefs.mascotSoundEnabled ? 'Mute Mascot Sound' : 'Unmute Mascot Sound',
+      action: actions.toggleMascotSound,
+      icon: soundIcon,
     },
     {
       label: prefs.kitsuneModeEnabled ? 'Disable Kitsune Mode' : 'Enable Kitsune Mode',
@@ -411,10 +441,16 @@ export default function ContextMenu({ x, y, onClose }) {
 
   const pinnedWallpaperId = usePrefsStore((s) => s.pinnedWallpaperId);
   const mascotVisible = usePrefsStore((s) => s.mascotVisible);
+  const mascotSoundEnabled = usePrefsStore((s) => s.mascotSoundEnabled);
   const kitsuneModeEnabled = usePrefsStore((s) => s.kitsuneModeEnabled);
+  const ghibliSceneIndex = usePrefsStore((s) => s.ghibliSceneIndex);
+  const live3DWallpaper = usePrefsStore((s) => s.live3DWallpaper);
   const setPinnedWallpaper = usePrefsStore((s) => s.setPinnedWallpaper);
   const toggleMascotVisible = usePrefsStore((s) => s.toggleMascotVisible);
+  const toggleMascotSound = usePrefsStore((s) => s.toggleMascotSound);
   const toggleKitsuneMode = usePrefsStore((s) => s.toggleKitsuneMode);
+  const setGhibliSceneIndex = usePrefsStore((s) => s.setGhibliSceneIndex);
+  const toggleLive3DWallpaper = usePrefsStore((s) => s.toggleLive3DWallpaper);
   const setKitsuneMode = (val) => usePrefsStore.setState({ kitsuneModeEnabled: val });
   const currentRegion = useSeasonStore((s) => s.currentRegion);
 
@@ -468,6 +504,24 @@ export default function ContextMenu({ x, y, onClose }) {
       toggleMascotVisible();
       showBanner(mascotVisible ? 'Mascot hidden' : 'Mascot visible');
     },
+    toggleMascotSound: () => {
+      toggleMascotSound();
+      showBanner(mascotSoundEnabled ? 'Mascot sound muted' : 'Mascot sound on');
+    },
+    selectGhibliScene: (idx) => {
+      if (live3DWallpaper) toggleLive3DWallpaper();
+      setGhibliSceneIndex(idx);
+      showBanner(`Scene: ${GHIBLI_SCENES[idx]?.name ?? 'Ghibli'}`);
+      onClose();
+    },
+    toggleLive3DWallpaper: () => {
+      toggleLive3DWallpaper();
+      showBanner(live3DWallpaper ? 'Switched to 2D live backdrop' : '3D Ghibli Island backdrop enabled');
+      onClose();
+    },
+    open3DLab: () => {
+      window.location.href = '/lab/3d';
+    },
     toggleKitsuneMode: () => {
       // Safe no-op if Kitsune Mode feature isn't merged yet — flag is still toggled
       // and the banner makes the intent visible.
@@ -483,7 +537,7 @@ export default function ContextMenu({ x, y, onClose }) {
 
   const items = buildMenuModel({
     worldId,
-    prefs: { pinnedWallpaperId, mascotVisible, kitsuneModeEnabled },
+    prefs: { pinnedWallpaperId, mascotVisible, mascotSoundEnabled, kitsuneModeEnabled, ghibliSceneIndex, live3DWallpaper },
     actions,
   });
 

@@ -3,6 +3,7 @@
 import { Suspense } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls, PerspectiveCamera } from '@react-three/drei';
+import { EffectComposer, Bloom, Vignette } from '@react-three/postprocessing';
 import * as THREE from 'three';
 
 import { SkyDome, SUN_DIR } from './components/SkyDome';
@@ -45,6 +46,8 @@ import { Cattails } from './components/Cattails';
 import { PerchedCrane } from './components/PerchedCrane';
 import { DistantMountains } from './components/DistantMountains';
 import { Airship } from './components/Airship';
+import { GlowMushrooms } from './components/GlowMushrooms';
+import { LightShafts } from './components/LightShafts';
 
 const SUN_DISC_POS = SUN_DIR.clone().multiplyScalar(56);
 
@@ -62,20 +65,22 @@ function SunDisc() {
   );
 }
 
-export default function Scene() {
+export default function Scene({ backgroundMode = false }) {
   return (
     <Canvas
-      dpr={[1, 1.5]}
-      shadows
-      style={{ width: '100%', height: '100%' }}
+      dpr={backgroundMode ? [1, 1.2] : [1, 1.5]}
+      shadows={!backgroundMode}
+      style={{ width: '100%', height: '100%', pointerEvents: backgroundMode ? 'none' : 'auto' }}
       gl={{
-        antialias: true,
+        antialias: !backgroundMode,
+        powerPreference: backgroundMode ? 'low-power' : 'high-performance',
         toneMapping: THREE.ACESFilmicToneMapping,
-        toneMappingExposure: 1.1,
+        toneMappingExposure: 1.08,
       }}
     >
-      <PerspectiveCamera makeDefault position={[8, 4.5, 8]} fov={45} />
+      <PerspectiveCamera makeDefault position={backgroundMode ? [10, 5.2, 10] : [8, 4.5, 8]} fov={45} />
       <OrbitControls
+        enabled={!backgroundMode}
         enablePan={false}
         minDistance={5}
         maxDistance={30}
@@ -83,11 +88,11 @@ export default function Scene() {
         maxPolarAngle={Math.PI - 0.05}
         target={[0, 0.5, 0]}
         autoRotate
-        autoRotateSpeed={0.22}
+        autoRotateSpeed={backgroundMode ? 0.14 : 0.22}
       />
 
-      <CameraIntro />
-      <CameraKeys />
+      {!backgroundMode && <CameraIntro />}
+      {!backgroundMode && <CameraKeys />}
       <SkyDome />
       <DistantMountains />
       <SunDisc />
@@ -159,15 +164,16 @@ export default function Scene() {
         <Airship variant="chunky" scale={0.006} />
         <Airship variant="chunky" radius={20} altitude={10} speed={-0.025} phase={2.1} scale={0.004} />
         <Airship variant="prop" radius={11} altitude={5.5} speed={0.06} phase={4.2} scale={0.0014} />
+        <GlowMushrooms count={8} scale={0.9} />
+        <LightShafts />
 
         </WindProvider>
-        {/* EffectComposer disabled — CherryBlossoms' ShaderMaterial was one culprit
-            (fixed by switching to MeshLambertMaterial vertexColors). One or more
-            other components still incompatible: Cottage / Lake / Waterfall / Kodama
-            / HakuDragon / DistantClouds all use custom ShaderMaterials. Audit
-            needed: check for `color` attribute collisions with Three's auto-
-            injected vertex color attribute, and for NaN-producing shader math
-            (normalize of zero vector, etc). */}
+        {!backgroundMode && (
+          <EffectComposer multisampling={0}>
+            <Bloom luminanceThreshold={1.08} mipmapBlur intensity={0.42} radius={0.62} />
+            <Vignette eskil={false} offset={0.18} darkness={0.34} />
+          </EffectComposer>
+        )}
       </Suspense>
     </Canvas>
   );

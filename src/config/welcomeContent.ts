@@ -116,6 +116,7 @@ export const GHIBLI_WELCOME: WelcomeContent = {
     { id: 'almanac',     label: 'Almanac',     appId: 'journal',     gradient: ['#ffc24d', '#f0921d'], shadowTint: '#f0921d', gloss: true, glyph: '📖' },
     { id: 'atelier',     label: 'Atelier',     appId: 'gallery',     gradient: ['#c08cf5', '#8b3fe0'], shadowTint: '#8b3fe0', gloss: true, glyph: '🖼️' },
     { id: 'whisperwell', label: 'Whisperwell', appId: 'whisperwell', gradient: ['#5bb8f5', '#1f7fd6'], shadowTint: '#1f7fd6', gloss: true, glyph: '🌀' },
+    { id: 'island3d',    label: '3D Island',   appId: 'lab3d',       gradient: ['#5be5a8', '#1f8a6e'], shadowTint: '#1f8a6e', gloss: true, glyph: '🏝️' },
     { id: 'about',       label: 'About',       appId: 'about',       gradient: ['#e8c87a', '#c9a050'], shadowTint: '#c9a050', gloss: true, glyph: '👤' },
     { id: 'resume',      label: 'Resume',      appId: 'resume',      gradient: ['#8cc4b8', '#5a8c84'], shadowTint: '#5a8c84', gloss: true, glyph: '📄' },
   ],

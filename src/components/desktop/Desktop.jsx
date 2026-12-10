@@ -1,14 +1,14 @@
 'use client';
 
 import { useEffect, useState, useCallback, useRef, lazy, Suspense } from 'react';
+import dynamic from 'next/dynamic';
 import { useWindowStore } from '@/store/windowStore';
 import WindowManager from './WindowManager';
 import MenuBar from './MenuBar';
 import IconStrip from './IconStrip';
 import ContextMenu from './ContextMenu';
-import { WORLD_STORAGE_KEY, WORLDS, applyWorld, normalizeWallpaper } from '@/config/worlds';
+import { WORLD_STORAGE_KEY, WORLDS, GHIBLI_SCENES, applyWorld, normalizeWallpaper } from '@/config/worlds';
 import WorldSwitcherPopup from './WorldSwitcherPopup';
-import ParticleCanvas from './ParticleCanvas';
 import TintOverlay from './TintOverlay';
 import Mascot from './Mascot';
 import { useUiStore } from '@/store/uiStore';
@@ -18,8 +18,10 @@ import { TooltipProvider } from '@/components/ui/Tooltip';
 import GhibliDock from './GhibliDock';
 import StickyNote from './StickyNote';
 
-// Lazy-loaded — easter egg, not critical path. Silent Suspense fallback.
+// Lazy-loaded — easter egg and live 3D backdrops, not critical SSR path.
 const KitsuneMode = lazy(() => import('@/lib/kitsune-mode/KitsuneMode'));
+const WorldBackdropCanvas = dynamic(() => import('@/components/effects/WorldBackdropCanvas'), { ssr: false });
+const GhibliIslandScene = dynamic(() => import('@/app/lab/3d/Scene'), { ssr: false });
 
 /**
  * Subtle moon at the top-right of the desktop, visible only in the Ghibli world.
@@ -90,8 +92,11 @@ export default function Desktop({ githubData, initialApp, autoOpen = true }) {
   const currentRegion = useSeasonStore((s) => s.currentRegion);
   const pinnedWallpaperId  = usePrefsStore((s) => s.pinnedWallpaperId);
   const animateWallpaper   = usePrefsStore((s) => s.animateWallpaper);
+  const atmosphereEnabled  = usePrefsStore((s) => s.atmosphereEnabled);
   const mascotVisible      = usePrefsStore((s) => s.mascotVisible);
   const kitsuneModeEnabled = usePrefsStore((s) => s.kitsuneModeEnabled);
+  const ghibliSceneIndex   = usePrefsStore((s) => s.ghibliSceneIndex);
+  const live3DWallpaper    = usePrefsStore((s) => s.live3DWallpaper);
   const [isMobile, setIsMobile] = useState(false);
   const [contextMenu, setContextMenu] = useState(null);
   const [currentWorldId, setCurrentWorldId] = useState(() => {
@@ -483,13 +488,14 @@ export default function Desktop({ githubData, initialApp, autoOpen = true }) {
 
   const normalizedWallpaper = normalizeWallpaper(rawWallpaperEntry);
 
-  // When a wallpaper is pinned by src path, keep that src but inherit particle config from the
-  // matched region/world entry for the current world context.
+  // When a wallpaper is pinned by src path, keep that src; in Ghibli auto mode, use selected live scene.
   const activeWallpaperSrc = pinnedWallpaperId !== 'auto'
     ? pinnedWallpaperId
-    : normalizedWallpaper.src;
+    : currentWorldId === 'ghibli'
+      ? GHIBLI_SCENES[(ghibliSceneIndex ?? 0) % GHIBLI_SCENES.length].src
+      : normalizedWallpaper.src;
 
-  const activeParticleConfig = normalizedWallpaper.particles;
+  const showLive3DIsland = currentWorldId === 'ghibli' && live3DWallpaper;
 
   // Resolve mascot: region override (GoT) wins; falls back to world-level mascot.
   const activeMascot = (currentWorldConfig?.regions && currentRegion
@@ -504,22 +510,25 @@ export default function Desktop({ githubData, initialApp, autoOpen = true }) {
       onClick={handleDesktopClick}
       onContextMenu={handleContextMenu}
     >
-      {/* Wallpaper Ken Burns layers — two divs crossfade via CSS phase offset */}
-      {activeWallpaperSrc && (
-        <>
-          <div
-            className={`wallpaper-layer wallpaper-layer-a${animateWallpaper && currentWorldId !== 'ghibli' ? '' : ' kb-paused'}`}
-            style={{ backgroundImage: `url(${activeWallpaperSrc})`, zIndex: 0 }}
+      {/* Unified Three.js living wallpaper backdrop (wind, clouds, birds, embers, snow, parallax) or opt-in Live 3D Island */}
+      {showLive3DIsland ? (
+        <div
+          aria-hidden="true"
+          style={{ position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none' }}
+        >
+          <GhibliIslandScene backgroundMode />
+        </div>
+      ) : (
+        activeWallpaperSrc && (
+          <WorldBackdropCanvas
+            wallpaperSrc={activeWallpaperSrc}
+            worldId={currentWorldId || 'ghibli'}
+            regionId={currentRegion}
+            enabled={animateWallpaper && atmosphereEnabled}
+            zIndex={0}
           />
-          <div
-            className={`wallpaper-layer wallpaper-layer-b${animateWallpaper && currentWorldId !== 'ghibli' ? '' : ' kb-paused'}`}
-            style={{ backgroundImage: `url(${activeWallpaperSrc})`, zIndex: 0 }}
-          />
-        </>
+        )
       )}
-
-      {/* Particle canvas overlay — single rAF loop, gated by animateWallpaper */}
-      <ParticleCanvas config={activeParticleConfig} enabled={animateWallpaper && currentWorldId !== 'ghibli'} />
 
       {/* World tint overlay — subtle mood layer above wallpaper, below windows */}
       <TintOverlay />
@@ -597,13 +606,14 @@ export default function Desktop({ githubData, initialApp, autoOpen = true }) {
       {/* Slim right-side icon strip — hidden in Ghibli (dock handles navigation there) */}
       {currentWorldId !== 'ghibli' && <IconStrip />}
 
-      {/* Themed kitsune mascot — bottom-right, idle bob, decorative */}
+      {/* Themed animated mascot — bottom-right, calm idle + click animations with synced audio */}
       {activeMascot && mascotVisible && (
         <Mascot
+          idle={activeMascot.idle}
           poses={activeMascot.poses}
-          idleFrames={activeMascot.idleFrames}
+          animations={activeMascot.animations}
           alt={activeMascot.alt}
-          size={activeMascot.size || 112}
+          size={activeMascot.size || 120}
         />
       )}
 
