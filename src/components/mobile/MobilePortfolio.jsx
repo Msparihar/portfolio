@@ -18,7 +18,7 @@ const slug = project => project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').r
 
 const SELECTED_WORK_CONFIG = [
   { name: 'STT-Go', note: 'Voice typing' },
-  { name: 'Novel Reader', note: '33,000+ novels' },
+  { name: 'Novel Reader' },
   { name: 'ReddiChat', note: 'Reddit search' },
 ];
 
@@ -436,7 +436,7 @@ export default function MobilePortfolio({ onLaunchOs }) {
                     <li key={item.name}>
                       <button
                         type="button"
-                        className={styles.selectedRow}
+                        className={item.project.audience ? `${styles.selectedRow} ${styles.selectedAudienceRow}` : styles.selectedRow}
                         onClick={() => navigate(`project/${item.slug}`)}
                       >
                         <span className={styles.selectedLeft}>
@@ -444,7 +444,14 @@ export default function MobilePortfolio({ onLaunchOs }) {
                           <span className={styles.selectedName}>{item.name}</span>
                         </span>
                         <span className={styles.selectedRight}>
-                          <span className={styles.selectedNote}>{item.note}</span>
+                          {item.project.audience ? (
+                            <span className={`${styles.selectedNote} ${styles.selectedAudience}`}>
+                              {item.project.audience.label}
+                              <span className={styles.selectedScope}>{item.project.audience.scope}</span>
+                            </span>
+                          ) : (
+                            <span className={styles.selectedNote}>{item.note}</span>
+                          )}
                           <DiagArrow size={16} className={styles.rowArrow} />
                         </span>
                       </button>
@@ -519,6 +526,9 @@ export default function MobilePortfolio({ onLaunchOs }) {
               </div>
 
               <p className={styles.prose}>{selectedProject.description}</p>
+              {selectedProject.audience && (
+                <p className={styles.prose}>{selectedProject.audience.detail}</p>
+              )}
 
               <ul className={styles.tags} aria-label="Technologies">
                 {selectedProject.techStack.map(skill => (
