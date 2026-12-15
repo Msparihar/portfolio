@@ -2,9 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import * as Menubar from '@radix-ui/react-menubar';
-import { LayoutGrid, Wind } from 'lucide-react';
+import { ArrowLeft, Wind } from 'lucide-react';
 import { useWindowStore } from '@/store/windowStore';
-import { useUiStore } from '@/store/uiStore';
 import { WORLDS } from '@/config/worlds';
 import {
   getWorldMenuBarNav,
@@ -52,14 +51,13 @@ function GhibliLeafMark() {
   );
 }
 
-export default function MenuBar({ slimMode = false }) {
+export default function MenuBar({ slimMode = false, onExitOs }) {
   const openWindow = useWindowStore((s) => s.openWindow);
   const windows = useWindowStore((s) => s.windows);
   const nextZIndex = useWindowStore((s) => s.nextZIndex);
   const focusWindow = useWindowStore((s) => s.focusWindow);
   const restoreWindow = useWindowStore((s) => s.restoreWindow);
   const minimizeWindow = useWindowStore((s) => s.minimizeWindow);
-  const toggleWebsiteMode = useUiStore((s) => s.toggleWebsiteMode);
   const clock = useClock();
 
   const [worldId, setWorldId] = useState(null);
@@ -348,26 +346,20 @@ export default function MenuBar({ slimMode = false }) {
           </Tooltip>
         )}
 
-        <WorldPicker />
+        {onExitOs && (
+          <Tooltip content="Back to portfolio (Ctrl+Shift+W)" side="bottom">
+            <button
+              type="button"
+              onClick={onExitOs}
+              className="dt-menubar-exit-button"
+            >
+              <ArrowLeft size={13} strokeWidth={2} aria-hidden="true" />
+              <span>Back to portfolio</span>
+            </button>
+          </Tooltip>
+        )}
 
-        <Tooltip content="Switch to Website Mode (Ctrl+Shift+W)" side="bottom">
-        <button
-          onClick={toggleWebsiteMode}
-          aria-label="Switch to Website Mode"
-          className="dt-menubar-icon-button"
-          style={{
-            background: 'none',
-            border: 'none',
-            color: 'var(--dt-text-muted)',
-            cursor: 'pointer',
-            fontSize: 14,
-            padding: 6,
-            transition: 'color 0.15s ease, background 0.15s ease',
-          }}
-        >
-          <LayoutGrid size={15} strokeWidth={2} aria-hidden="true" />
-        </button>
-        </Tooltip>
+        <WorldPicker />
 
         <span
           aria-label={taskbarLabels.wifiLabel}

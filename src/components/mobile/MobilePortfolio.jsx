@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, BriefcaseBusiness, FileText, Github, House, Linkedin, Mail, PenLine, UserRound } from 'lucide-react';
 import portfolio from '@/config/portfolio.json';
 import ResumeRequest from '@/components/resume/ResumeRequest';
+import LeafMark from './LeafMark';
 import { AppearanceIcon, DiagArrow, ProjectMark, SttGoMark } from './ProjectMarks';
 import styles from './MobilePortfolio.module.css';
 
@@ -149,7 +150,7 @@ function ExternalLink({ href, children, className }) {
   );
 }
 
-export default function MobilePortfolio() {
+export default function MobilePortfolio({ onLaunchOs }) {
   const [view, setView] = useState('home');
   const [theme, setTheme] = useState('dark');
   const [activeTag, setActiveTag] = useState('All');
@@ -199,6 +200,7 @@ export default function MobilePortfolio() {
     }
     if (typeof window !== 'undefined') {
       const url = new URL(window.location.href);
+      url.searchParams.delete('os');
       url.searchParams.delete('app');
       url.hash = next === 'home' ? '' : next;
       window.history.pushState(null, '', url);
@@ -270,6 +272,7 @@ export default function MobilePortfolio() {
         event.preventDefault();
         const target = selectedProject ? 'work' : view === 'experience' ? 'about' : 'home';
         const url = new URL(window.location.href);
+        url.searchParams.delete('os');
         url.searchParams.delete('app');
         url.hash = target === 'home' ? '' : target;
         window.history.pushState(null, '', url);
@@ -333,6 +336,16 @@ export default function MobilePortfolio() {
             >
               About
             </button>
+            {typeof onLaunchOs === 'function' && (
+              <button
+                type="button"
+                className={styles.osButton}
+                onClick={onLaunchOs}
+              >
+                <LeafMark className={styles.osIcon} />
+                <span>Try Ghibli OS</span>
+              </button>
+            )}
             <button
               type="button"
               className={styles.themeButton}

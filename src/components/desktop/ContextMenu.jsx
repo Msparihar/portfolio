@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState, useCallback } from 'react';
+import { ArrowLeft } from 'lucide-react';
 import { useWindowStore } from '@/store/windowStore';
-import { useUiStore } from '@/store/uiStore';
 import { usePrefsStore } from '@/store/prefsStore';
 import {
   getCurrentWorldId,
@@ -111,7 +111,7 @@ function buildMenuModel(ctx) {
     { label: 'About this Portfolio', action: actions.showAbout, icon: 'ℹ️' },
     { label: 'View Source', action: actions.viewSource, icon: getWorldIcon(worldId, 'resume', '📄', 'Resume').icon },
     { type: 'divider' },
-    { label: 'Switch to Website Mode…', action: actions.confirmWebsiteMode, icon: '🌐' },
+    { label: 'Back to portfolio', action: actions.exitToPortfolio, icon: <ArrowLeft size={14} strokeWidth={2} aria-hidden="true" /> },
   ];
 }
 
@@ -281,7 +281,7 @@ function Modal({ title, children, onClose }) {
 
 function ShortcutsModal({ onClose }) {
   const rows = [
-    ['Ctrl + Shift + W', 'Toggle Website Mode'],
+    ['Ctrl + Shift + W', 'Back to portfolio'],
     ['Right-click desktop', 'Open this context menu'],
     ['Escape', 'Close menu / modal / popup'],
     ['Arrow Up / Down', 'Navigate menu items'],
@@ -368,47 +368,6 @@ function AboutModal({ worldId, onClose }) {
   );
 }
 
-function ConfirmModal({ title, body, confirmLabel, onConfirm, onClose }) {
-  return (
-    <Modal title={title} onClose={onClose}>
-      <p style={{ fontSize: 13, color: 'var(--dt-text)', lineHeight: 1.5, margin: 0 }}>{body}</p>
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 18 }}>
-        <button
-          onClick={onClose}
-          style={{
-            background: 'transparent',
-            border: '1px solid var(--dt-accent-border)',
-            color: 'var(--dt-text)',
-            padding: '6px 14px',
-            borderRadius: 6,
-            cursor: 'pointer',
-            fontFamily: 'var(--dt-font-mono)',
-            fontSize: 12,
-          }}
-        >
-          Cancel
-        </button>
-        <button
-          onClick={() => { onConfirm(); onClose(); }}
-          style={{
-            background: 'var(--dt-accent)',
-            border: 'none',
-            color: 'var(--dt-bg)',
-            padding: '6px 14px',
-            borderRadius: 6,
-            cursor: 'pointer',
-            fontFamily: 'var(--dt-font-mono)',
-            fontSize: 12,
-            fontWeight: 600,
-          }}
-        >
-          {confirmLabel}
-        </button>
-      </div>
-    </Modal>
-  );
-}
-
 function Banner({ message, onDismiss }) {
   useEffect(() => {
     const id = setTimeout(onDismiss, 3200);
@@ -435,9 +394,8 @@ function Banner({ message, onDismiss }) {
   );
 }
 
-export default function ContextMenu({ x, y, onClose }) {
+export default function ContextMenu({ x, y, onClose, onExitOs }) {
   const openWindow = useWindowStore((s) => s.openWindow);
-  const toggleWebsiteMode = useUiStore((s) => s.toggleWebsiteMode);
 
   const pinnedWallpaperId = usePrefsStore((s) => s.pinnedWallpaperId);
   const mascotVisible = usePrefsStore((s) => s.mascotVisible);
@@ -477,7 +435,7 @@ export default function ContextMenu({ x, y, onClose }) {
     showShortcuts: () => setModal('shortcuts'),
     showAbout: () => setModal('about'),
     viewSource: () => { window.open('https://github.com/Msparihar', '_blank'); onClose(); },
-    confirmWebsiteMode: () => setModal('website-mode'),
+    exitToPortfolio: () => { onClose(); onExitOs?.(); },
     switchWorld: (id) => { applyWorldWithTransition(id); onClose(); },
     togglePinWallpaper: () => {
       const isPinned = pinnedWallpaperId && pinnedWallpaperId !== 'auto';
@@ -726,15 +684,6 @@ export default function ContextMenu({ x, y, onClose }) {
       )}
       {modal === 'about' && (
         <AboutModal worldId={worldId} onClose={() => { setModal(null); onClose(); }} />
-      )}
-      {modal === 'website-mode' && (
-        <ConfirmModal
-          title="Switch to Website Mode?"
-          body="Leave the desktop shell? You'll get a flat portfolio site. You can come back anytime from the website header."
-          confirmLabel="Switch mode"
-          onConfirm={() => toggleWebsiteMode()}
-          onClose={() => { setModal(null); onClose(); }}
-        />
       )}
       {banner && <Banner message={banner} onDismiss={() => setBanner(null)} />}
     </>

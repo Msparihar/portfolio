@@ -8,10 +8,11 @@ import MenuBar from './MenuBar';
 import IconStrip from './IconStrip';
 import ContextMenu from './ContextMenu';
 import { WORLD_STORAGE_KEY, WORLDS, GHIBLI_SCENES, applyWorld, normalizeWallpaper } from '@/config/worlds';
+import { isWorldId } from '@/config/worldContent';
 import WorldSwitcherPopup from './WorldSwitcherPopup';
 import TintOverlay from './TintOverlay';
 import Mascot from './Mascot';
-import { useUiStore } from '@/store/uiStore';
+import WorldHead from '@/components/WorldHead';
 import { useSeasonStore } from '@/store/seasonStore';
 import { usePrefsStore } from '@/store/prefsStore';
 import { TooltipProvider } from '@/components/ui/Tooltip';
@@ -84,9 +85,8 @@ function MobileFallback() {
   );
 }
 
-export default function Desktop({ githubData, initialApp, autoOpen = true }) {
+export default function Desktop({ githubData, initialWorld = 'ghibli', initialApp, autoOpen = true, onExitOs }) {
   const openWindow = useWindowStore((s) => s.openWindow);
-  const toggleWebsiteMode = useUiStore((s) => s.toggleWebsiteMode);
   const startCycle = useSeasonStore((s) => s.startCycle);
   const stopCycle = useSeasonStore((s) => s.stopCycle);
   const currentRegion = useSeasonStore((s) => s.currentRegion);
@@ -97,11 +97,10 @@ export default function Desktop({ githubData, initialApp, autoOpen = true }) {
   const kitsuneModeEnabled = usePrefsStore((s) => s.kitsuneModeEnabled);
   const ghibliSceneIndex   = usePrefsStore((s) => s.ghibliSceneIndex);
   const live3DWallpaper    = usePrefsStore((s) => s.live3DWallpaper);
+  const resolvedInitialWorld = initialWorld && isWorldId(initialWorld) ? initialWorld : 'ghibli';
   const [isMobile, setIsMobile] = useState(false);
   const [contextMenu, setContextMenu] = useState(null);
-  const [currentWorldId, setCurrentWorldId] = useState(() => {
-    try { return localStorage.getItem(WORLD_STORAGE_KEY) || 'ghibli'; } catch { return 'ghibli'; }
-  });
+  const [currentWorldId, setCurrentWorldId] = useState(resolvedInitialWorld);
   const [showWorldSwitcher, setShowWorldSwitcher] = useState(false);
   const [eggToast, setEggToast] = useState(null);
 
@@ -304,7 +303,8 @@ export default function Desktop({ githubData, initialApp, autoOpen = true }) {
   // Egg: rapid world-switching — 3+ world changes within 8 seconds = "The worlds blur…"
   const worldChangesRef = useRef([]);
   useEffect(() => {
-    const handler = () => {
+    const handler = (e) => {
+      if (e.detail?.initial) return;
       const now = Date.now();
       worldChangesRef.current = [...worldChangesRef.current, now].filter((t) => now - t <= 8000);
       if (worldChangesRef.current.length >= 3) {
@@ -324,55 +324,44 @@ export default function Desktop({ githubData, initialApp, autoOpen = true }) {
     return () => window.removeEventListener('resize', check);
   }, []);
 
-  // Open initialApp on mount, or the Projects window by default — gated on
-  // autoOpen so the welcome lock-screen doesn't spawn a window before the user enters.
-  useEffect(() => {
-    if (!autoOpen) return;
-    if (initialApp) {
-      openWindow(initialApp);
-    } else {
-      openWindow('filemanager');
-    }
-  }, [autoOpen, initialApp, openWindow]);
-
-  // Welcome landing → open a specific app after the enter transition
-  useEffect(() => {
-    const handler = (e) => openWindow(e.detail.appId);
-    window.addEventListener('open-app', handler);
-    return () => window.removeEventListener('open-app', handler);
-  }, [openWindow]);
-
-  // Apply saved theme/world on mount and keep currentWorldId in sync
+  // Apply the requested initial world (defaulting to Ghibli, never overridden by stale storage)
+  // before opening initial windows so window sizing/titles and menu pickers match immediately.
   useEffect(() => {
     const canvas = document.querySelector('.desktop-canvas');
     if (!canvas) return;
 
-    // Migrate old world id
-    const savedRaw = localStorage.getItem(WORLD_STORAGE_KEY);
-    if (savedRaw === '"dark-fantasy"' || savedRaw === 'dark-fantasy') {
-      localStorage.setItem(WORLD_STORAGE_KEY, savedRaw.replace('dark-fantasy', 'elden-ring'));
-    }
-
-    const savedWorld = localStorage.getItem(WORLD_STORAGE_KEY);
-    const worldToApply = savedWorld || 'ghibli';
+    const worldToApply = resolvedInitialWorld;
     applyWorld(canvas, worldToApply);
     setCurrentWorldId(worldToApply);
-
-    // Persist the default so subsequent visits remember it
-    if (!savedWorld) {
+    try {
       localStorage.setItem(WORLD_STORAGE_KEY, worldToApply);
+    } catch {
+      // Ignore storage write failures in private browsing modes.
     }
+    window.dispatchEvent(new CustomEvent('worldchange', { detail: { worldId: worldToApply, initial: true } }));
 
-    // Start seasonal cycle if the saved world is GoT
+    // Start seasonal cycle if the active world is GoT
     if (worldToApply === 'got') {
       const gotWorld = WORLDS.find((w) => w.id === 'got');
       if (gotWorld) startCycle(gotWorld);
+    } else {
+      stopCycle();
     }
 
-    // Listen for world changes dispatched by WorldPicker
+    // Listen for world changes dispatched by WorldPicker / ContextMenu / TrayMenu
     const handleWorldChange = (e) => {
+      if (e.detail?.initial) return;
       const newWorldId = e.detail?.worldId ?? null;
       setCurrentWorldId(newWorldId);
+      if (newWorldId && isWorldId(newWorldId)) {
+        try {
+          const url = new URL(window.location.href);
+          url.searchParams.set('os', newWorldId);
+          window.history.replaceState(window.history.state, '', url);
+        } catch {
+          // Ignore URL sync failures.
+        }
+      }
       if (newWorldId === 'got') {
         const gotWorld = WORLDS.find((w) => w.id === 'got');
         if (gotWorld) startCycle(gotWorld);
@@ -385,7 +374,28 @@ export default function Desktop({ githubData, initialApp, autoOpen = true }) {
       window.removeEventListener('worldchange', handleWorldChange);
       stopCycle();
     };
-  }, [startCycle, stopCycle]);
+  }, [resolvedInitialWorld, startCycle, stopCycle]);
+
+  // Open initialApp on mount, or the Projects window by default — gated on
+  // autoOpen so the welcome lock-screen doesn't spawn a window before the user enters.
+  useEffect(() => {
+    if (!autoOpen) return;
+    if (initialApp) {
+      openWindow(initialApp);
+    } else {
+      openWindow('filemanager');
+    }
+    return () => {
+      useWindowStore.setState({ windows: [] });
+    };
+  }, [autoOpen, initialApp, openWindow]);
+
+  // Welcome landing → open a specific app after the enter transition
+  useEffect(() => {
+    const handler = (e) => openWindow(e.detail.appId);
+    window.addEventListener('open-app', handler);
+    return () => window.removeEventListener('open-app', handler);
+  }, [openWindow]);
 
   // When the seasonal region changes (GoT world), re-apply world vars + update wallpaper
   useEffect(() => {
@@ -419,19 +429,19 @@ export default function Desktop({ githubData, initialApp, autoOpen = true }) {
     };
   }, []);
 
-  // Ctrl+Shift+W toggles Website Mode (skip if typing in input)
+  // Ctrl+Shift+W returns to the portfolio (skip if typing in input)
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.ctrlKey && e.shiftKey && e.key === 'W') {
+      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'w') {
         const tag = e.target.tagName;
         if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target.isContentEditable) return;
         e.preventDefault();
-        toggleWebsiteMode();
+        onExitOs?.();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [toggleWebsiteMode]);
+  }, [onExitOs]);
 
   // Dev API: window.__kitsune.set(bool) / .enable() / .disable()
   // Not for production — useful for DevTools debugging.
@@ -600,8 +610,11 @@ export default function Desktop({ githubData, initialApp, autoOpen = true }) {
       {/* Window Manager */}
       <WindowManager />
 
+      {/* World-scoped document title — restores portfolio title when leaving OS */}
+      <WorldHead worldId={currentWorldId} />
+
       {/* Top horizontal MenuBar (PostHog-style) */}
-      <MenuBar slimMode={currentWorldId === 'ghibli'} />
+      <MenuBar slimMode={currentWorldId === 'ghibli'} onExitOs={onExitOs} />
 
       {/* Slim right-side icon strip — hidden in Ghibli (dock handles navigation there) */}
       {currentWorldId !== 'ghibli' && <IconStrip />}
@@ -629,6 +642,7 @@ export default function Desktop({ githubData, initialApp, autoOpen = true }) {
           x={contextMenu.x}
           y={contextMenu.y}
           onClose={() => setContextMenu(null)}
+          onExitOs={onExitOs}
         />
       )}
 

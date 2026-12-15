@@ -3,14 +3,14 @@
 import { useState, useEffect, useRef } from 'react';
 import { WORLDS, WORLD_STORAGE_KEY, applyWorld, applyWorldWithTransition } from '@/config/worlds';
 import { THEME_STORAGE_KEY } from '@/config/themes';
-import { getCurrentWorldId } from '@/config/worldContent';
+import { createWorldChangeListener } from '@/config/worldContent';
 import { useSeasonStore } from '@/store/seasonStore';
 import { Tooltip } from '@/components/ui/Tooltip';
 
 export default function WorldPicker() {
   const [isOpen, setIsOpen] = useState(false);
   const [activeWorld, setActiveWorld] = useState(null);
-  useEffect(() => { setActiveWorld(getCurrentWorldId()); }, []);
+  useEffect(() => createWorldChangeListener(setActiveWorld), []);
   const popoverRef = useRef(null);
   const buttonRef = useRef(null);
 

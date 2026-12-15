@@ -233,6 +233,46 @@
   font-weight: 500;
 }
 
+.osButton {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 11px 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--tag-border);
+  background: var(--tag-bg);
+  color: var(--ink-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  letter-spacing: -0.22px;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.osIcon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: var(--accent);
+  transition: transform 0.18s ease;
+}
+
+.osButton:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--ink-strong);
+}
+
+.osButton:hover .osIcon {
+  transform: rotate(-6deg) scale(1.06);
+}
+
+.osButton:focus-visible {
+  border-radius: 999px;
+}
+
 .themeButton {
   display: inline-flex;
   align-items: center;
@@ -460,11 +500,13 @@
 .rowArrow {
   flex-shrink: 0;
   color: var(--arrow);
+  transition: transform 0.15s ease, color 0.15s ease;
 }
 
 .accentArrow {
   flex-shrink: 0;
   color: var(--accent);
+  transition: transform 0.15s ease, color 0.15s ease;
 }
 
 .inlineArrow {
@@ -1130,6 +1172,320 @@
   }
 }
 
+/* Desktop treatment (>= 768px): centered single-column reading measure,
+   uncropped Blue Horizon mountain framing with watchtower intact, balanced scale */
+@media (min-width: 768px) {
+  .shell {
+    max-width: 740px;
+  }
+
+  .masthead {
+    width: calc(100% - 72px);
+    margin: 22px 36px 0;
+    aspect-ratio: 1170 / 519;
+    max-height: none;
+    background: var(--bg);
+    border-radius: 10px 10px 0 0;
+  }
+
+  .mastheadImage {
+    object-fit: contain;
+    object-position: center top;
+    mix-blend-mode: lighten;
+  }
+
+  .portfolio[data-theme="light"] .mastheadImage {
+    mix-blend-mode: multiply;
+  }
+
+  .mastheadFalloff {
+    background: linear-gradient(to bottom, transparent 58%, var(--bg) 100%);
+  }
+
+  .header {
+    margin-top: -42px;
+    padding: 0 36px;
+    height: 52px;
+  }
+
+  .subHeader {
+    margin-top: 0;
+    height: 60px;
+  }
+
+  .brand {
+    font-size: 15px;
+  }
+
+  .nav {
+    gap: 22px;
+  }
+
+  .navLink {
+    font-size: 14px;
+  }
+
+  .themeButton:hover {
+    background: var(--row-press);
+    color: var(--ink-strong);
+  }
+
+  .homeContent {
+    padding: 38px 36px 0;
+  }
+
+  .intro {
+    gap: 18px;
+  }
+
+  .portraitWrap {
+    width: 68px;
+    height: 68px;
+    flex: 0 0 68px;
+  }
+
+  .greeting {
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  .name {
+    font-size: 26px;
+    line-height: 32px;
+    letter-spacing: -0.9px;
+  }
+
+  .role {
+    font-size: 15px;
+    line-height: 21px;
+  }
+
+  .bio {
+    margin-top: 26px;
+    font-size: 16px;
+    line-height: 27px;
+    letter-spacing: -0.25px;
+    max-width: 60ch;
+  }
+
+  .socialLine {
+    margin-top: 22px;
+    font-size: 15.5px;
+    line-height: 24px;
+  }
+
+  .selectedSection {
+    margin-top: 52px;
+  }
+
+  .selectedList {
+    margin-top: 14px;
+  }
+
+  .selectedRow {
+    height: 56px;
+    padding: 0 12px;
+    margin: 0 -12px;
+    width: calc(100% + 24px);
+    border-radius: 10px;
+  }
+
+  .selectedRow:hover {
+    background: var(--row-press);
+  }
+
+  .selectedRow:hover .selectedName {
+    color: var(--ink-strong);
+  }
+
+  .selectedRow:hover .rowArrow {
+    color: var(--ink-strong);
+    transform: translate(2px, -2px);
+  }
+
+  .selectedNote {
+    font-size: 14px;
+  }
+
+  .allProjectsLink:hover,
+  .accentLink:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  .subPage {
+    padding: 32px 36px 16px;
+  }
+
+  .pageTitle {
+    font-size: 28px;
+    line-height: 34px;
+    letter-spacing: -0.85px;
+  }
+
+  .pageSubtitle {
+    margin: 10px 0 26px;
+    font-size: 15.5px;
+    line-height: 24px;
+  }
+
+  .prose {
+    font-size: 15.5px;
+    line-height: 26px;
+    max-width: 62ch;
+  }
+
+  .projectList li:not(:last-child),
+  .articleList li:not(:last-child),
+  .linkRows li:not(:last-child) {
+    border-bottom: 1px solid var(--border);
+  }
+
+  .projectCard {
+    gap: 18px;
+    padding: 18px 12px;
+    margin: 0 -12px;
+    width: calc(100% + 24px);
+    border-bottom: 0;
+    border-radius: 10px;
+  }
+
+  .projectList li:first-child .projectCard {
+    padding-top: 14px;
+  }
+
+  .projectCard:hover {
+    background: var(--row-press);
+  }
+
+  .projectCard:hover .rowArrow {
+    color: var(--ink-strong);
+    transform: translate(2px, -2px);
+  }
+
+  .thumbnail {
+    width: 132px;
+    flex: 0 0 132px;
+  }
+
+  .projectHeadingRow strong {
+    font-size: 16px;
+  }
+
+  .projectSummary {
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  .detailMedia .projectImage {
+    max-height: 440px;
+  }
+
+  .primaryButton {
+    transition: filter 0.15s ease;
+  }
+
+  .primaryButton:hover {
+    filter: brightness(1.08);
+  }
+
+  .secondaryLink:hover {
+    text-decoration-color: var(--accent);
+  }
+
+  .filterPill {
+    transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .filterPill:hover {
+    border-color: var(--accent);
+    color: var(--ink-strong);
+  }
+
+  .articleRow {
+    padding: 18px 12px;
+    margin: 0 -12px;
+    border-bottom: 0;
+    border-radius: 10px;
+  }
+
+  .articleList li:first-child .articleRow {
+    padding-top: 14px;
+  }
+
+  .articleRow:hover {
+    background: var(--row-press);
+  }
+
+  .articleRow:hover .articleTitleRow h2 {
+    color: var(--ink-strong);
+  }
+
+  .articleRow:hover .rowArrow {
+    color: var(--ink-strong);
+    transform: translate(2px, -2px);
+  }
+
+  .linkRow {
+    padding: 14px 12px;
+    margin: 0 -12px;
+    width: calc(100% + 24px);
+    border-bottom: 0;
+    border-radius: 10px;
+    transition: background-color 0.15s ease;
+  }
+
+  .linkRow:hover {
+    background: var(--row-press);
+  }
+
+  .linkRow:hover .rowArrow,
+  .linkRow:hover .accentArrow {
+    transform: translate(2px, -2px);
+  }
+
+  .portfolio .resumeWrap form {
+    max-width: 480px;
+  }
+
+  .portfolio .resumeWrap button[type="submit"] {
+    align-self: flex-start;
+    min-width: 180px;
+    transition: filter 0.15s ease;
+  }
+
+  .portfolio .resumeWrap button[type="submit"]:hover {
+    filter: brightness(1.08);
+  }
+
+  .footer {
+    padding: 44px 36px 36px;
+  }
+
+  .location {
+    font-size: 13.5px;
+  }
+
+  .footerAction {
+    transition: color 0.15s ease;
+  }
+
+  .footerAction:hover {
+    color: var(--ink-strong);
+  }
+
+  .footerAction:hover .accentArrow {
+    transform: translate(2px, -2px);
+  }
+}
+
+/* Show desktop-only Ghibli OS launch affordance only on desktop-capable viewports */
+@media (min-width: 1024px), (min-width: 768px) and (hover: hover) {
+  .osButton {
+    display: inline-flex;
+  }
+}
+
 /* Compact vertical screens */
 @media (max-height: 740px) {
   .homeContent {
@@ -1157,10 +1513,18 @@
   .portfolio,
   .subPage,
   .navLink,
+  .osButton,
+  .osIcon,
   .themeButton,
   .selectedRow,
   .projectCard,
-  .articleRow {
+  .articleRow,
+  .linkRow,
+  .rowArrow,
+  .accentArrow,
+  .primaryButton,
+  .filterPill,
+  .footerAction {
     animation: none;
     transition: none;
   }
