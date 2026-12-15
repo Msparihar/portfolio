@@ -5,14 +5,17 @@ import { ArrowLeft, BriefcaseBusiness, FileText, Github, House, Linkedin, Mail, 
 import portfolio from '@/config/portfolio.json';
 import ResumeRequest from '@/components/resume/ResumeRequest';
 import { notifyRouteChange } from '@/lib/analyticsClient';
+import { FALLBACK_AUDIENCE, formatAudienceCount, formatAudiencePeriod } from '@/lib/audience';
 import LeafMark from './LeafMark';
 import { AppearanceIcon, DiagArrow, ProjectMark, SttGoMark } from './ProjectMarks';
 import styles from './MobilePortfolio.module.css';
 
 const THEME_STORAGE_KEY = 'mobile-portfolio-theme';
+const audienceCountFormat = new Intl.NumberFormat('en-US');
 
 const projects = portfolio.projects.filter(project => !project._disabled);
 const blogs = portfolio.blogs || [];
+const novelReader = projects.find(project => project.name === 'Novel Reader');
 const novelWriting = projects.find(project => project.name.startsWith('Novel Writing'));
 const slug = project => project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-$/, '');
 
@@ -21,6 +24,21 @@ const SELECTED_WORK_CONFIG = [
   { name: 'Novel Reader' },
   { name: 'ReddiChat', note: 'Reddit search' },
 ];
+
+let audienceRequest;
+
+function loadAudience() {
+  audienceRequest ??= fetch('/api/audience')
+    .then(response => response.ok ? response.json() : null)
+    .then(value => {
+      if (!value || !Number.isSafeInteger(value.count) || value.count < 0) return FALLBACK_AUDIENCE;
+      if (typeof value.startDate !== 'string' || typeof value.endDate !== 'string') return FALLBACK_AUDIENCE;
+      formatAudiencePeriod(value);
+      return value;
+    })
+    .catch(() => FALLBACK_AUDIENCE);
+  return audienceRequest;
+}
 
 const selectedWork = SELECTED_WORK_CONFIG
   .map(item => {
@@ -162,10 +180,19 @@ export default function MobilePortfolio({ onLaunchOs }) {
   const [view, setView] = useState('home');
   const [theme, setTheme] = useState('dark');
   const [activeTag, setActiveTag] = useState('All');
+  const [audience, setAudience] = useState(FALLBACK_AUDIENCE);
   const containerRef = useRef(null);
   const subHeadingRef = useRef(null);
   const returnFocusRef = useRef(null);
   const previousViewRef = useRef('home');
+
+  useEffect(() => {
+    let mounted = true;
+    loadAudience().then(value => {
+      if (mounted) setAudience(value);
+    });
+    return () => { mounted = false; };
+  }, []);
 
   const selectedProject = view.startsWith('project/')
     ? projects.find(project => slug(project) === view.slice(8)) || null
@@ -436,7 +463,7 @@ export default function MobilePortfolio({ onLaunchOs }) {
                     <li key={item.name}>
                       <button
                         type="button"
-                        className={item.project.audience ? `${styles.selectedRow} ${styles.selectedAudienceRow}` : styles.selectedRow}
+                        className={styles.selectedRow}
                         onClick={() => navigate(`project/${item.slug}`)}
                       >
                         <span className={styles.selectedLeft}>
@@ -444,14 +471,9 @@ export default function MobilePortfolio({ onLaunchOs }) {
                           <span className={styles.selectedName}>{item.name}</span>
                         </span>
                         <span className={styles.selectedRight}>
-                          {item.project.audience ? (
-                            <span className={`${styles.selectedNote} ${styles.selectedAudience}`}>
-                              {item.project.audience.label}
-                              <span className={styles.selectedScope}>{item.project.audience.scope}</span>
-                            </span>
-                          ) : (
-                            <span className={styles.selectedNote}>{item.note}</span>
-                          )}
+                          <span className={styles.selectedNote}>
+                            {item.project === novelReader ? formatAudienceCount(audience.count) : item.note}
+                          </span>
                           <DiagArrow size={16} className={styles.rowArrow} />
                         </span>
                       </button>
@@ -526,8 +548,12 @@ export default function MobilePortfolio({ onLaunchOs }) {
               </div>
 
               <p className={styles.prose}>{selectedProject.description}</p>
-              {selectedProject.audience && (
-                <p className={styles.prose}>{selectedProject.audience.detail}</p>
+              {selectedProject === novelReader && (
+                <p className={styles.prose}>
+                  Cloudflare estimated {audienceCountFormat.format(audience.count)} unique visitors across manishsingh.tech
+                  for {formatAudiencePeriod(audience)} (UTC). This includes all subdomains.
+                  {audience === FALLBACK_AUDIENCE && ' This is the saved estimate.'}
+                </p>
               )}
 
               <ul className={styles.tags} aria-label="Technologies">

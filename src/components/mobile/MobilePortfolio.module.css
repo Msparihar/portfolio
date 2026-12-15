@@ -503,34 +503,6 @@
   white-space: nowrap;
 }
 
-.selectedRow.selectedAudienceRow {
-  height: auto;
-  min-height: 52px;
-}
-
-.selectedAudienceRow .selectedLeft,
-.selectedAudienceRow .rowArrow {
-  flex-shrink: 0;
-}
-
-.selectedAudienceRow .selectedRight {
-  min-width: 0;
-  flex-shrink: 1;
-}
-
-.selectedAudience {
-  min-width: 0;
-  text-align: right;
-  white-space: normal;
-}
-
-.selectedScope {
-  display: block;
-  font-size: 11px;
-  line-height: 14px;
-  overflow-wrap: anywhere;
-}
-
 .rowArrow {
   flex-shrink: 0;
   color: var(--arrow);
@@ -1326,10 +1298,6 @@
 
   .selectedRow:hover {
     background: var(--row-press);
-  }
-
-  .selectedRow.selectedAudienceRow {
-    min-height: 56px;
   }
 
   .selectedRow:hover .selectedName {

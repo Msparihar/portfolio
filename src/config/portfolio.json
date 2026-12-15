@@ -82,11 +82,6 @@
     {
       "name": "Novel Reader",
       "description": "A free web reader for a library of more than 33,000 novels and 20 million chapters. Search by title, author or genre, browse rankings and the latest chapter updates, and set the font, width and theme to suit you. Bookmarks and reading history work without an account, and signing in lets you join the discussion under each chapter.",
-      "audience": {
-        "label": "13,000+ unique visitors",
-        "scope": "across manishsingh.tech",
-        "detail": "Cloudflare counted 13,313 unique visitors across the full manishsingh.tech domain from November 15 to December 14, 2026."
-      },
       "image": "/images/optimized/novel-reader.webp",
       "techStack": [
         "Next.js 15",
