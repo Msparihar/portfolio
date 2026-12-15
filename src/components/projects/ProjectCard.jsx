@@ -67,16 +67,18 @@ const ProjectCard = ({ project }) => {
 
         {/* Links */}
         <div className="flex items-center gap-4 mt-auto">
-          <a
-            href={github}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-muted-foreground transition-colors flex items-center gap-2"
-            style={{ '--hover-color': 'var(--dt-accent)' }}
-          >
-            <Github className="w-4 h-4" />
-            <span className="text-sm">View Source</span>
-          </a>
+          {github && (
+            <a
+              href={github}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-muted-foreground transition-colors flex items-center gap-2"
+              style={{ '--hover-color': 'var(--dt-accent)' }}
+            >
+              <Github className="w-4 h-4" />
+              <span className="text-sm">View Source</span>
+            </a>
+          )}
           {live && (
             <a
               href={live}

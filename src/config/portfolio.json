@@ -80,6 +80,37 @@
   ],
   "projects": [
     {
+      "name": "Novel Reader",
+      "description": "A free web reader for a library of more than 33,000 novels and 20 million chapters. Search by title, author or genre, browse rankings and the latest chapter updates, and set the font, width and theme to suit you. Bookmarks and reading history work without an account, and signing in lets you join the discussion under each chapter.",
+      "image": "/images/optimized/novel-reader.webp",
+      "techStack": [
+        "Next.js 15",
+        "TypeScript",
+        "PostgreSQL",
+        "Better Auth",
+        "Docker"
+      ],
+      "live": "https://novels.manishsingh.tech",
+      "featured": true
+    },
+    {
+      "name": "STT-Go",
+      "description": "Open-source push-to-talk dictation for Windows and macOS. Hold a key, speak and release, and the text types itself into whatever app you are using. Choose from nine speech engines in the system tray, including a local Whisper model that works fully offline.",
+      "techStack": [
+        "Go",
+        "Python",
+        "Whisper",
+        "Deepgram",
+        "ElevenLabs",
+        "OpenAI",
+        "Groq",
+        "WebSockets"
+      ],
+      "github": "https://github.com/Msparihar/stt-go",
+      "live": "https://github.com/Msparihar/stt-go/releases",
+      "featured": true
+    },
+    {
       "name": "ReddiChat",
       "description": "An intelligent AI chatbot that combines advanced language models with real-time Reddit insights. Features Google OAuth authentication, persistent chat history, and smart tool selection for enriched conversations with community perspectives from Reddit discussions.",
       "image": "/images/optimized/reddichat-hero.webp",
@@ -92,7 +123,6 @@
         "SQLAlchemy",
         "Google Cloud Run"
       ],
-      "github": "https://github.com/Msparihar/ReddiChat",
       "live": "https://reddichat.manishsingh.tech",
       "featured": true
     },

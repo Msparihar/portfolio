@@ -1,106 +1,247 @@
 "use client";
 
-import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, ArrowUpRight, BriefcaseBusiness, FileText, Github, House, Linkedin, Mail, Menu, UserRound, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, BriefcaseBusiness, FileText, Github, House, Linkedin, Mail, PenLine, UserRound } from 'lucide-react';
 import portfolio from '@/config/portfolio.json';
-import LeafMark from './LeafMark';
-import styles from './MobilePortfolio.module.css';
 import ResumeRequest from '@/components/resume/ResumeRequest';
+import { AppearanceIcon, DiagArrow, ProjectMark, SttGoMark } from './ProjectMarks';
+import styles from './MobilePortfolio.module.css';
+
+const THEME_STORAGE_KEY = 'mobile-portfolio-theme';
 
 const projects = portfolio.projects.filter(project => !project._disabled);
-const novel = projects.find(project => project.name.startsWith('Novel Writing'));
-const orderedProjects = [projects[0], novel, ...projects.filter(project => project !== projects[0] && project !== novel)].filter(Boolean);
-const summaries = {
-  ReddiChat: 'Answers grounded in Reddit.',
-  [novel?.name]: 'A LLaMA model for fiction.',
-};
+const blogs = portfolio.blogs || [];
+const novelWriting = projects.find(project => project.name.startsWith('Novel Writing'));
 const slug = project => project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-$/, '');
-const titles = { work: 'Selected work', me: 'A little about me', menu: 'Explore', contact: 'Get in touch', resume: 'Résumé', experience: 'Experience' };
+
+const SELECTED_WORK_CONFIG = [
+  { name: 'STT-Go', note: 'Voice typing' },
+  { name: 'Novel Reader', note: '33,000+ novels' },
+  { name: 'ReddiChat', note: 'Reddit search' },
+];
+
+const selectedWork = SELECTED_WORK_CONFIG
+  .map(item => {
+    const project = projects.find(candidate => candidate.name === item.name);
+    return project ? { ...item, project, slug: slug(project) } : null;
+  })
+  .filter(Boolean);
+
+const selectedSet = new Set(selectedWork.map(item => item.project));
+const orderedProjects = [
+  ...selectedWork.map(item => item.project),
+  ...projects.filter(project => !selectedSet.has(project)),
+];
+
+const summaries = {
+  'STT-Go': 'Offline push-to-talk voice typing for Mac and Windows.',
+  'Novel Reader': 'Free web reader across 33,000+ novels and 20M chapters.',
+  ReddiChat: 'Answers grounded in live Reddit discussions.',
+  [novelWriting?.name]: 'A fine-tuned LLaMA 3.1 model for fiction.',
+};
+
+const VALID_VIEWS = new Set(['home', 'work', 'writing', 'about', 'experience', 'contact', 'resume', 'menu']);
+
+const QUERY_MAP = {
+  projects: 'work',
+  work: 'work',
+  blog: 'writing',
+  writing: 'writing',
+  about: 'about',
+  me: 'about',
+  contact: 'contact',
+  experience: 'experience',
+  resume: 'resume',
+};
+
+const SKILL_LABELS = {
+  languages: 'Languages',
+  frameworks: 'Frameworks',
+  tools: 'Tools',
+  ai_ml: 'AI & machine learning',
+};
 
 function readLocation() {
-  const hash = window.location.hash.slice(1);
-  if (Object.hasOwn(titles, hash)) return hash;
-  if (hash.startsWith('project/')) return projects.some(project => slug(project) === hash.slice(8)) ? hash : 'work';
-  const app = new URLSearchParams(window.location.search).get('app');
-  return { projects: 'work', about: 'me', contact: 'contact', experience: 'experience', resume: 'resume' }[app] || 'home';
+  if (typeof window === 'undefined') return 'home';
+  const rawHash = window.location.hash.slice(1).toLowerCase();
+  const hash = rawHash === 'me' ? 'about' : rawHash;
+  if (VALID_VIEWS.has(hash)) return hash;
+  if (hash.startsWith('project/')) {
+    const targetSlug = hash.slice(8);
+    return projects.some(project => slug(project) === targetSlug) ? `project/${targetSlug}` : 'work';
+  }
+  const app = new URLSearchParams(window.location.search).get('app')?.toLowerCase();
+  return QUERY_MAP[app] || 'home';
+}
+
+function formatDate(dateString) {
+  if (!dateString) return '';
+  const parsed = new Date(`${dateString}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) return dateString;
+  return parsed.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+}
+
+function displayProjectName(project) {
+  return project === novelWriting ? 'Novel Writing AI' : project.name;
 }
 
 function ProjectMedia({ project, detail = false }) {
-  if (/\.(webm|mp4)$/i.test(project.image)) {
-    return detail ? (
-      <video className={styles.projectImage} src={project.image} autoPlay muted loop playsInline preload="auto" aria-label={`${project.name} preview`} />
-    ) : (
-      <img className={styles.projectImage} src={`/images/mobile/${project.image.split('/').pop().replace(/\.(webm|mp4)$/i, '.webp')}`} alt={`${project.name} preview`} loading="lazy" decoding="async" />
+  const [failed, setFailed] = useState(false);
+
+  if (!project.image || failed) {
+    return (
+      <span
+        className={`${styles.fallbackTile} ${detail ? styles.fallbackTileDetail : ''}`}
+        role="img"
+        aria-label={`${project.name} preview`}
+      >
+        <ProjectMark name={project.name} size={detail ? 36 : 24} />
+        <span>{displayProjectName(project)}</span>
+      </span>
     );
   }
-  // These are the original portfolio assets, loaded only when their sheet opens.
-  return <img className={styles.projectImage} src={project.image} alt={`${project.name} preview`} loading="lazy" decoding="async" />;
+
+  const onError = () => setFailed(true);
+
+  if (/\.(webm|mp4)$/i.test(project.image)) {
+    return detail ? (
+      <video
+        className={styles.projectImage}
+        src={project.image}
+        autoPlay
+        muted
+        loop
+        playsInline
+        preload="auto"
+        aria-label={`${project.name} preview`}
+        onError={onError}
+      />
+    ) : (
+      <img
+        className={styles.projectImage}
+        src={`/images/mobile/${project.image.split('/').pop().replace(/\.(webm|mp4)$/i, '.webp')}`}
+        alt={`${project.name} preview`}
+        loading="lazy"
+        decoding="async"
+        onError={onError}
+      />
+    );
+  }
+
+  return (
+    <img
+      className={styles.projectImage}
+      src={project.image}
+      alt={`${project.name} preview`}
+      loading="lazy"
+      decoding="async"
+      onError={onError}
+    />
+  );
 }
 
 function ExternalLink({ href, children, className }) {
-  return <a href={href} className={className} target="_blank" rel="noopener noreferrer">{children}<ArrowUpRight size={18} aria-hidden="true" /></a>;
+  return (
+    <a href={href} className={className} target="_blank" rel="noopener noreferrer">
+      {children}
+      <DiagArrow size={15} className={styles.inlineArrow} />
+    </a>
+  );
 }
 
 export default function MobilePortfolio() {
   const [view, setView] = useState('home');
-  const [expanded, setExpanded] = useState(false);
-  const [dragHeight, setDragHeight] = useState(null);
-  const dragRef = useRef(null);
-  const headingRef = useRef(null);
-  const sheetRef = useRef(null);
-  const menuRef = useRef(null);
-  const workRef = useRef(null);
+  const [theme, setTheme] = useState('dark');
+  const [activeTag, setActiveTag] = useState('All');
+  const containerRef = useRef(null);
+  const subHeadingRef = useRef(null);
   const returnFocusRef = useRef(null);
-  const sheetFrameRef = useRef(null);
-  const selectedProject = view.startsWith('project/') ? projects.find(project => slug(project) === view.slice(8)) : null;
-  const open = view !== 'home';
-  const selectedDock = view === 'work' || selectedProject ? 'work' : ['me', 'resume', 'experience', 'contact'].includes(view) ? 'me' : 'home';
+  const previousViewRef = useRef('home');
+
+  const selectedProject = view.startsWith('project/')
+    ? projects.find(project => slug(project) === view.slice(8)) || null
+    : null;
+
+  const isHome = view === 'home';
+  const activeNav = view === 'work' || selectedProject
+    ? 'work'
+    : view === 'writing'
+      ? 'writing'
+      : ['about', 'experience', 'contact', 'resume', 'menu'].includes(view)
+        ? 'about'
+        : null;
+
+  const githubUrl = portfolio.socials.find(s => s.platform === 'GitHub')?.url || `https://${portfolio.contact.github}`;
+  const linkedinUrl = portfolio.socials.find(s => s.platform === 'LinkedIn')?.url || `https://${portfolio.contact.linkedin}`;
+  const hashnodeUrl = portfolio.socials.find(s => s.platform === 'Hashnode')?.url;
+
+  const writingTags = useMemo(() => {
+    const counts = new Map();
+    blogs.forEach(post => {
+      (post.tags || []).forEach(tag => counts.set(tag, (counts.get(tag) || 0) + 1));
+    });
+    const topTags = [...counts.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .map(([tag]) => tag)
+      .slice(0, 5);
+    return ['All', ...topTags];
+  }, []);
+
+  const filteredBlogs = useMemo(() => {
+    if (activeTag === 'All') return blogs;
+    return blogs.filter(post => (post.tags || []).includes(activeTag));
+  }, [activeTag]);
 
   function navigate(next) {
-    if (next === view) return;
-    const url = new URL(window.location.href);
-    url.searchParams.delete('app');
-    url.hash = next === 'home' ? '' : next;
-    window.history.pushState(null, '', url);
-    if (view === 'home' || next === 'menu') returnFocusRef.current = document.activeElement;
-    setView(next);
-    setDragHeight(null);
-  }
-
-  function dismiss() {
-    navigate(selectedProject ? 'work' : 'home');
-  }
-
-  function startDrag(event) {
-    if (view === 'menu' || event.button !== 0) return;
-    if (event.target.closest('button') && !event.target.closest('[data-drag-handle]')) return;
-    dragRef.current = { startY: event.clientY, startHeight: sheetFrameRef.current.getBoundingClientRect().height, dragged: false };
-  }
-
-  function moveDrag(event) {
-    const drag = dragRef.current;
-    if (!drag) return;
-    const distance = drag.startY - event.clientY;
-    if (Math.abs(distance) < 8 && !drag.dragged) return;
-    if (!drag.dragged) event.currentTarget.setPointerCapture(event.pointerId);
-    drag.dragged = true;
-    setDragHeight(Math.max(200, Math.min(window.innerHeight - 12, drag.startHeight + distance)));
-  }
-
-  function endDrag(event) {
-    const drag = dragRef.current;
-    if (!drag) return;
-    if (drag.dragged) {
-      const distance = drag.startY - event.clientY;
-      if (Math.abs(distance) > 35) setExpanded(distance > 0);
-      if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    if (next === view) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
     }
-    setDragHeight(null);
-    dragRef.current = null;
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('app');
+      url.hash = next === 'home' ? '' : next;
+      window.history.pushState(null, '', url);
+    }
+    if (view === 'home' && next !== 'home') {
+      returnFocusRef.current = document.activeElement;
+    }
+    setView(next);
+  }
+
+  function toggleTheme() {
+    setTheme(current => {
+      const next = current === 'dark' ? 'light' : 'dark';
+      try {
+        window.localStorage.setItem(THEME_STORAGE_KEY, next);
+      } catch {
+        // Ignore storage write errors in private browsing modes.
+      }
+      return next;
+    });
   }
 
   useEffect(() => {
-    const restore = () => { setView(readLocation()); setDragHeight(null); };
+    try {
+      const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+      if (saved === 'light' || saved === 'dark') {
+        setTheme(saved);
+      }
+    } catch {
+      // Ignore storage read errors.
+    }
+  }, []);
+
+  useEffect(() => {
+    const prevBg = document.body.style.backgroundColor;
+    document.body.style.backgroundColor = theme === 'light' ? '#F6F8FC' : '#030405';
+    return () => {
+      document.body.style.backgroundColor = prevBg;
+    };
+  }, [theme]);
+
+  useEffect(() => {
+    const restore = () => setView(readLocation());
     restore();
     window.addEventListener('popstate', restore);
     window.addEventListener('hashchange', restore);
@@ -111,118 +252,609 @@ export default function MobilePortfolio() {
   }, []);
 
   useEffect(() => {
-    sheetRef.current?.scrollTo(0, 0);
-    if (open) headingRef.current?.focus({ preventScroll: true });
-    else if (returnFocusRef.current?.isConnected) returnFocusRef.current.focus({ preventScroll: true });
-    else if (returnFocusRef.current) workRef.current?.focus({ preventScroll: true });
-  }, [view, open]);
+    if (previousViewRef.current !== view) {
+      window.scrollTo(0, 0);
+      if (view !== 'home') {
+        subHeadingRef.current?.focus({ preventScroll: true });
+      } else if (returnFocusRef.current?.isConnected) {
+        returnFocusRef.current.focus({ preventScroll: true });
+      }
+      previousViewRef.current = view;
+    }
+  }, [view]);
 
   useEffect(() => {
-    if (!open) return;
-    const onKey = event => {
+    if (isHome) return;
+    const onKeyDown = event => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        const next = selectedProject ? 'work' : 'home';
+        const target = selectedProject ? 'work' : view === 'experience' ? 'about' : 'home';
         const url = new URL(window.location.href);
         url.searchParams.delete('app');
-        url.hash = next === 'home' ? '' : next;
+        url.hash = target === 'home' ? '' : target;
         window.history.pushState(null, '', url);
-        setView(next);
-        setDragHeight(null);
-        if (view === 'menu') menuRef.current?.focus();
+        setView(target);
       }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, selectedProject, view]);
-
-  function contactLinks() {
-    return (
-      <div className={styles.contactLinks}>
-        <a className={styles.contactRow} href={`mailto:${portfolio.contact.email}`}><Mail size={22} /><span>Email<small>{portfolio.contact.email}</small></span><ArrowUpRight size={18} /></a>
-        <ExternalLink className={styles.contactRow} href={`https://${portfolio.contact.github}`}><Github size={22} /><span>GitHub<small>Code and experiments</small></span></ExternalLink>
-        <ExternalLink className={styles.contactRow} href={`https://${portfolio.contact.linkedin}`}><Linkedin size={22} /><span>LinkedIn<small>Let’s connect</small></span></ExternalLink>
-      </div>
-    );
-  }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isHome, selectedProject, view]);
 
   return (
-    <main className={styles.portfolio}>
-      <img className={styles.landscape} src="/images/worlds/ghibli/mobile-landscape.webp" alt="" fetchPriority="high" />
-      <header className={styles.header}>
-        <button className={styles.brand} onClick={() => navigate('home')} aria-label="Manish Singh — Home"><LeafMark /><span>Manish Singh</span></button>
-        <button ref={menuRef} className={styles.iconButton} aria-label={view === 'menu' ? 'Close navigation' : 'Open navigation'} aria-expanded={view === 'menu'} aria-controls={view === 'menu' ? 'mobile-sheet' : undefined} onClick={() => navigate(view === 'menu' ? 'home' : 'menu')}><Menu size={26} /></button>
-      </header>
-
-      {!open && <section className={styles.hero} aria-label="Introduction">
-        <h1>Software, built<br />with purpose.</h1>
-        <p>{portfolio.title}.</p>
-        <button className={`${styles.glass} ${styles.explore}`} onClick={() => navigate('work')}>Explore work<ArrowRight size={20} /></button>
-      </section>}
-
-      {open && <>
-        <button className={styles.backdrop} onClick={dismiss} aria-label="Dismiss panel" tabIndex={-1} />
-        <section ref={sheetFrameRef} id="mobile-sheet" role="dialog" aria-labelledby="mobile-sheet-title" style={dragHeight === null ? undefined : { height: dragHeight }} className={`${styles.sheet} ${styles.glass} ${view === 'menu' ? styles.menuSheet : ''} ${selectedProject || ['me', 'resume', 'experience', 'contact'].includes(view) ? styles.tallSheet : ''} ${expanded && view !== 'menu' ? styles.expandedSheet : ''} ${dragHeight !== null ? styles.draggingSheet : ''}`}>
-          <div className={`${styles.sheetHeader} ${view !== 'menu' ? styles.draggableHeader : ''}`} onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={() => { dragRef.current = null; setDragHeight(null); }}>
-          {view !== 'menu' && <button data-drag-handle className={styles.dragHandle} aria-label={expanded ? 'Collapse panel' : 'Expand panel to fullscreen'} aria-expanded={expanded} onClick={() => setExpanded(value => !value)}><span className={styles.handle} aria-hidden="true" /></button>}
-          <div className={styles.sheetTop}>
-            {selectedProject ? <button className={styles.backButton} onClick={() => navigate('work')}><ArrowLeft size={18} />Back to work</button> : <span />}
-            <button className={styles.iconButton} onClick={dismiss} aria-label={selectedProject ? 'Back to work' : 'Close panel'}><X size={21} /></button>
+    <div ref={containerRef} className={styles.portfolio} data-theme={theme}>
+      <div className={styles.shell}>
+        {isHome && (
+          <div className={styles.masthead} aria-hidden="true">
+            <img
+              className={styles.mastheadImage}
+              src="/images/mobile/blue-horizon-masthead.webp"
+              width={1170}
+              height={519}
+              alt=""
+              fetchPriority="high"
+              decoding="async"
+            />
+            <div className={styles.mastheadFalloff} />
           </div>
-          <h2 id="mobile-sheet-title" ref={headingRef} tabIndex={-1} className={styles.sheetTitle}>{selectedProject ? (selectedProject === novel ? 'Novel Writing AI' : selectedProject.name) : titles[view] || 'Selected work'}</h2>
-          </div>
-          <div ref={sheetRef} className={styles.sheetScroll}>
+        )}
 
-          {view === 'work' && <div className={styles.projectList}>
-            {orderedProjects.map(project => <button className={styles.projectRow} key={project.name} onClick={() => navigate(`project/${slug(project)}`)}>
-              <span className={styles.thumbnail}><ProjectMedia project={project} /></span>
-              <span className={styles.projectCopy}><strong>{project === novel ? 'Novel Writing AI' : project.name}</strong><span>{summaries[project.name] || project.techStack.slice(0, 3).join(' / ')}</span></span>
-              <ArrowRight size={20} aria-hidden="true" />
-            </button>)}
-          </div>}
+        <header className={`${styles.header} ${!isHome ? styles.subHeader : ''}`}>
+          <button
+            type="button"
+            className={styles.brand}
+            onClick={() => navigate('home')}
+            aria-current={isHome ? 'page' : undefined}
+          >
+            Manish Singh
+          </button>
 
-          {selectedProject && <div className={styles.detail}>
-            {summaries[selectedProject.name] && <p className={styles.subtitle}>{summaries[selectedProject.name]}</p>}
-            <div className={styles.detailMedia}><ProjectMedia project={selectedProject} detail /></div>
-            <p>{selectedProject.description}</p>
-            <ul className={styles.tags} aria-label="Technologies">{selectedProject.techStack.map(skill => <li key={skill}>{skill}</li>)}</ul>
-            <div className={styles.actions}>
-              <ExternalLink className={styles.primaryButton} href={selectedProject.live}>{selectedProject === novel ? 'View dataset' : selectedProject.live.includes('github.com') ? 'View project' : 'Visit project'}</ExternalLink>
-              <ExternalLink className={styles.textLink} href={selectedProject.github}>{selectedProject === novel ? 'View model' : 'GitHub'}</ExternalLink>
+          <nav className={styles.nav} aria-label="Primary">
+            <button
+              type="button"
+              className={`${styles.navLink} ${activeNav === 'work' ? styles.navLinkActive : ''}`}
+              aria-current={activeNav === 'work' ? 'page' : undefined}
+              onClick={() => navigate('work')}
+            >
+              Work
+            </button>
+            <button
+              type="button"
+              className={`${styles.navLink} ${activeNav === 'writing' ? styles.navLinkActive : ''}`}
+              aria-current={activeNav === 'writing' ? 'page' : undefined}
+              onClick={() => navigate('writing')}
+            >
+              Writing
+            </button>
+            <button
+              type="button"
+              className={`${styles.navLink} ${activeNav === 'about' ? styles.navLinkActive : ''}`}
+              aria-current={activeNav === 'about' ? 'page' : undefined}
+              onClick={() => navigate('about')}
+            >
+              About
+            </button>
+            <button
+              type="button"
+              className={styles.themeButton}
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+              aria-pressed={theme === 'light'}
+            >
+              <AppearanceIcon theme={theme} />
+            </button>
+          </nav>
+        </header>
+
+        <main className={styles.main}>
+          {isHome && (
+            <div className={styles.homeContent}>
+              <section className={styles.intro} aria-label="Profile">
+                <div className={styles.portraitWrap}>
+                  <img
+                    className={styles.portrait}
+                    src="/images/mobile/blue-ink-portrait.webp"
+                    width={180}
+                    height={180}
+                    alt="Manish Singh Parihar"
+                    fetchPriority="high"
+                  />
+                </div>
+                <div className={styles.introCopy}>
+                  <p className={styles.greeting}>Hello, I’m</p>
+                  <h1 className={styles.name}>Manish Singh Parihar</h1>
+                  <p className={styles.role}>Founding AI Engineer</p>
+                </div>
+              </section>
+
+              <p className={styles.bio}>
+                At Stringify AI, I build voice agents that make and answer calls. I also built{' '}
+                <button
+                  type="button"
+                  className={styles.inlineProjectButton}
+                  onClick={() => navigate('project/stt-go')}
+                  aria-label="View STT-Go project"
+                >
+                  <SttGoMark size={16} className={styles.inlineMark} />
+                  STT-Go
+                </button>{' '}
+                for offline voice typing on Mac and Windows.
+              </p>
+
+              <p className={styles.socialLine}>
+                Find me on{' '}
+                <a className={styles.underlinedLink} href={githubUrl} target="_blank" rel="noopener noreferrer">
+                  GitHub
+                </a>
+                ,{' '}
+                <a className={styles.underlinedLink} href={linkedinUrl} target="_blank" rel="noopener noreferrer">
+                  LinkedIn
+                </a>{' '}
+                or{' '}
+                <a className={styles.underlinedLink} href={`mailto:${portfolio.contact.email}`}>
+                  email
+                </a>
+                .
+              </p>
+
+              <section className={styles.selectedSection} aria-labelledby="selected-work-heading">
+                <div className={styles.sectionHeader}>
+                  <h2 id="selected-work-heading" className={styles.sectionLabel}>Selected work</h2>
+                  <button
+                    type="button"
+                    className={styles.allProjectsLink}
+                    onClick={() => navigate('work')}
+                  >
+                    All projects
+                  </button>
+                </div>
+
+                <ul className={styles.selectedList}>
+                  {selectedWork.map(item => (
+                    <li key={item.name}>
+                      <button
+                        type="button"
+                        className={styles.selectedRow}
+                        onClick={() => navigate(`project/${item.slug}`)}
+                      >
+                        <span className={styles.selectedLeft}>
+                          <ProjectMark name={item.name} size={22} className={styles.projectMark} />
+                          <span className={styles.selectedName}>{item.name}</span>
+                        </span>
+                        <span className={styles.selectedRight}>
+                          <span className={styles.selectedNote}>{item.note}</span>
+                          <DiagArrow size={16} className={styles.rowArrow} />
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
             </div>
-          </div>}
+          )}
 
-          {view === 'me' && <div className={styles.body}>
-            <p className={styles.subtitle}>{portfolio.title}.</p>
-            <p>{portfolio.bio}</p>
-            <h3>Things I work with</h3>
-            <ul className={styles.tags}>{['Python', 'React / Next.js', 'TypeScript', 'Voice agents', 'LangGraph', 'FastAPI', 'AWS'].map(skill => <li key={skill}>{skill}</li>)}</ul>
-            <div className={styles.actions}><button className={styles.primaryButton} onClick={() => navigate('contact')}>Get in touch<ArrowRight size={18} /></button><button className={styles.textLink} onClick={() => navigate('resume')}>Résumé<ArrowRight size={18} /></button></div>
-            <div className={styles.socialLinks}>{portfolio.socials.slice(0, 2).map(social => <ExternalLink key={social.platform} className={styles.textLink} href={social.url}>{social.platform}</ExternalLink>)}</div>
-            <button className={styles.textLink} onClick={() => navigate('experience')}>View experience<ArrowRight size={18} /></button>
-          </div>}
+          {view === 'work' && (
+            <section className={styles.subPage} aria-labelledby="subpage-heading">
+              <button type="button" className={styles.backButton} onClick={() => navigate('home')}>
+                <ArrowLeft size={16} aria-hidden="true" />
+                <span>Home</span>
+              </button>
+              <h1 id="subpage-heading" ref={subHeadingRef} tabIndex={-1} className={styles.pageTitle}>
+                All projects
+              </h1>
+              <p className={styles.pageSubtitle}>
+                Production voice systems, offline tools, and AI experiments.
+              </p>
 
-          {view === 'menu' && <nav className={styles.menuList} aria-label="Explore portfolio">
-            {[['home', House, 'Home', 'Back to the landscape'], ['work', BriefcaseBusiness, 'Work', 'Projects and experiments'], ['me', UserRound, 'Me', 'A little about me'], ['contact', Mail, 'Contact', 'Start a conversation'], ['resume', FileText, 'Résumé', 'Request a copy by email']].map(([target, Icon, label, caption]) => <button key={target} onClick={() => navigate(target)}><Icon size={20} /><span>{label}<small>{caption}</small></span><ArrowRight size={17} /></button>)}
-          </nav>}
+              <ul className={styles.projectList}>
+                {orderedProjects.map(project => (
+                  <li key={project.name}>
+                    <button
+                      type="button"
+                      className={styles.projectCard}
+                      onClick={() => navigate(`project/${slug(project)}`)}
+                    >
+                      <span className={styles.thumbnail}>
+                        <ProjectMedia project={project} />
+                      </span>
+                      <span className={styles.projectCopy}>
+                        <span className={styles.projectHeadingRow}>
+                          <ProjectMark name={project.name} size={18} className={styles.projectMark} />
+                          <strong>{displayProjectName(project)}</strong>
+                        </span>
+                        <span className={styles.projectSummary}>
+                          {summaries[project.name] || project.techStack.slice(0, 3).join(' · ')}
+                        </span>
+                      </span>
+                      <DiagArrow size={16} className={styles.rowArrow} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
-          {view === 'contact' && <div className={styles.body}><p className={styles.subtitle}>Let’s make something useful.</p><p>Have a project in mind, a question, or just want to say hello? I’d love to hear from you.</p>{contactLinks()}</div>}
+          {selectedProject && (
+            <section className={styles.subPage} aria-labelledby="subpage-heading">
+              <button type="button" className={styles.backButton} onClick={() => navigate('work')}>
+                <ArrowLeft size={16} aria-hidden="true" />
+                <span>All projects</span>
+              </button>
 
-          {view === 'resume' && <ResumeRequest />}
-          {view === 'experience' && <div className={styles.body}>
-            <p className={styles.subtitle}>Experience, skills, and education.</p>
-            <h3>Experience</h3>{portfolio.experience.map(job => <article className={styles.resumeEntry} key={`${job.company}-${job.position}`}><h4>{job.position}</h4><span>{job.company} · {job.duration}</span><p>{job.description}</p></article>)}
-            <h3>Skills</h3>{Object.entries(portfolio.skills).map(([category, skills]) => <div className={styles.skillGroup} key={category}><h4>{{languages: 'Languages', frameworks: 'Frameworks', tools: 'Tools', ai_ml: 'AI & machine learning'}[category]}</h4><p>{skills.join(' · ')}</p></div>)}
-            <h3>Education</h3>{portfolio.education.map(item => <article className={styles.resumeEntry} key={item.degree || item.certification}><h4>{item.degree || item.certification}</h4><p>{item.institution} · {item.year}</p>{item.cgpa && <p>CGPA: {item.cgpa}</p>}</article>)}
-            <button className={styles.primaryButton} onClick={() => navigate('contact')}>Get in touch<ArrowRight size={18} /></button>
-          </div>}
+              <div className={styles.detailHeader}>
+                <ProjectMark name={selectedProject.name} size={28} className={styles.projectMark} />
+                <h1 id="subpage-heading" ref={subHeadingRef} tabIndex={-1} className={styles.pageTitle}>
+                  {displayProjectName(selectedProject)}
+                </h1>
+              </div>
+
+              {summaries[selectedProject.name] && (
+                <p className={styles.pageSubtitle}>{summaries[selectedProject.name]}</p>
+              )}
+
+              <div className={styles.detailMedia}>
+                <ProjectMedia key={selectedProject.name} project={selectedProject} detail />
+              </div>
+
+              <p className={styles.prose}>{selectedProject.description}</p>
+
+              <ul className={styles.tags} aria-label="Technologies">
+                {selectedProject.techStack.map(skill => (
+                  <li key={skill}>{skill}</li>
+                ))}
+              </ul>
+
+              <div className={styles.actions}>
+                {selectedProject.live && (
+                  <ExternalLink className={styles.primaryButton} href={selectedProject.live}>
+                    {selectedProject === novelWriting
+                      ? 'View dataset'
+                      : selectedProject.live.includes('github.com')
+                        ? 'View project'
+                        : 'Visit project'}
+                  </ExternalLink>
+                )}
+                {selectedProject.github && (
+                  <ExternalLink className={styles.secondaryLink} href={selectedProject.github}>
+                    {selectedProject === novelWriting ? 'View model' : 'GitHub'}
+                  </ExternalLink>
+                )}
+              </div>
+            </section>
+          )}
+
+          {view === 'writing' && (
+            <section className={styles.subPage} aria-labelledby="subpage-heading">
+              <button type="button" className={styles.backButton} onClick={() => navigate('home')}>
+                <ArrowLeft size={16} aria-hidden="true" />
+                <span>Home</span>
+              </button>
+              <h1 id="subpage-heading" ref={subHeadingRef} tabIndex={-1} className={styles.pageTitle}>
+                Writing
+              </h1>
+              <p className={styles.pageSubtitle}>
+                Practical engineering notes on fine-tuning, RAG evaluation, and local LLMs.
+              </p>
+
+              <div className={styles.filterBar} role="group" aria-label="Filter articles by topic">
+                {writingTags.map(tag => (
+                  <button
+                    key={tag}
+                    type="button"
+                    className={`${styles.filterPill} ${activeTag === tag ? styles.filterPillActive : ''}`}
+                    aria-pressed={activeTag === tag}
+                    onClick={() => setActiveTag(tag)}
+                  >
+                    {tag}
+                  </button>
+                ))}
+              </div>
+
+              <ul className={styles.articleList}>
+                {filteredBlogs.map(post => (
+                  <li key={post.slug}>
+                    <a
+                      className={styles.articleRow}
+                      href={post.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <div className={styles.articleMeta}>
+                        <span>{formatDate(post.date)}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{post.readTime} min read</span>
+                      </div>
+                      <div className={styles.articleTitleRow}>
+                        <h2>{post.title}</h2>
+                        <DiagArrow size={16} className={styles.rowArrow} />
+                      </div>
+                      <p className={styles.articleExcerpt}>{post.excerpt}</p>
+                      <ul className={styles.miniTags} aria-label="Article topics">
+                        {(post.tags || []).slice(0, 3).map(tag => (
+                          <li key={tag}>{tag}</li>
+                        ))}
+                      </ul>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+
+              {hashnodeUrl && (
+                <div className={styles.sectionFooter}>
+                  <ExternalLink className={styles.accentLink} href={hashnodeUrl}>
+                    More posts on Hashnode
+                  </ExternalLink>
+                </div>
+              )}
+            </section>
+          )}
+
+          {view === 'about' && (
+            <section className={styles.subPage} aria-labelledby="subpage-heading">
+              <button type="button" className={styles.backButton} onClick={() => navigate('home')}>
+                <ArrowLeft size={16} aria-hidden="true" />
+                <span>Home</span>
+              </button>
+
+              <div className={styles.aboutHero}>
+                <div className={styles.portraitWrap}>
+                  <img
+                    className={styles.portrait}
+                    src="/images/mobile/blue-ink-portrait.webp"
+                    width={180}
+                    height={180}
+                    alt="Manish Singh Parihar"
+                  />
+                </div>
+                <div>
+                  <h1 id="subpage-heading" ref={subHeadingRef} tabIndex={-1} className={styles.aboutName}>
+                    Manish Singh Parihar
+                  </h1>
+                  <p className={styles.role}>Founding AI Engineer · Bengaluru, India</p>
+                </div>
+              </div>
+
+              <p className={styles.prose}>{portfolio.bio}</p>
+
+              <h2 className={styles.subHeading}>Core stack</h2>
+              <ul className={styles.tags} aria-label="Core technologies">
+                {['Python', 'React / Next.js', 'TypeScript', 'Voice agents', 'LangGraph', 'FastAPI', 'AWS'].map(skill => (
+                  <li key={skill}>{skill}</li>
+                ))}
+              </ul>
+
+              <h2 className={styles.subHeading}>More</h2>
+              <ul className={styles.linkRows}>
+                <li>
+                  <button type="button" className={styles.linkRow} onClick={() => navigate('experience')}>
+                    <span className={styles.linkRowText}>
+                      <strong>Experience &amp; education</strong>
+                      <small>Roles, skills, and academic background</small>
+                    </span>
+                    <DiagArrow size={16} className={styles.rowArrow} />
+                  </button>
+                </li>
+                <li>
+                  <button type="button" className={styles.linkRow} onClick={() => navigate('resume')}>
+                    <span className={styles.linkRowText}>
+                      <strong>Request résumé</strong>
+                      <small>Private copy reviewed and shared by email</small>
+                    </span>
+                    <DiagArrow size={16} className={styles.accentArrow} />
+                  </button>
+                </li>
+                <li>
+                  <button type="button" className={styles.linkRow} onClick={() => navigate('contact')}>
+                    <span className={styles.linkRowText}>
+                      <strong>Get in touch</strong>
+                      <small>{portfolio.contact.email}</small>
+                    </span>
+                    <DiagArrow size={16} className={styles.rowArrow} />
+                  </button>
+                </li>
+              </ul>
+
+              <div className={styles.socialRowList}>
+                {portfolio.socials.map(social => (
+                  <ExternalLink key={social.platform} className={styles.secondaryLink} href={social.url}>
+                    {social.platform}
+                  </ExternalLink>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {view === 'experience' && (
+            <section className={styles.subPage} aria-labelledby="subpage-heading">
+              <button type="button" className={styles.backButton} onClick={() => navigate('about')}>
+                <ArrowLeft size={16} aria-hidden="true" />
+                <span>About</span>
+              </button>
+              <h1 id="subpage-heading" ref={subHeadingRef} tabIndex={-1} className={styles.pageTitle}>
+                Experience
+              </h1>
+              <p className={styles.pageSubtitle}>Roles, technical skills, and education.</p>
+
+              <h2 className={styles.subHeading}>Roles</h2>
+              <div className={styles.entryList}>
+                {portfolio.experience.map(job => (
+                  <article className={styles.entry} key={`${job.company}-${job.position}`}>
+                    <div className={styles.entryHead}>
+                      <h3>{job.position}</h3>
+                      <span className={styles.entryMeta}>{job.company} · {job.duration}</span>
+                    </div>
+                    <p>{job.description}</p>
+                  </article>
+                ))}
+              </div>
+
+              <h2 className={styles.subHeading}>Skills</h2>
+              <div className={styles.entryList}>
+                {Object.entries(portfolio.skills).map(([category, list]) => (
+                  <div className={styles.entry} key={category}>
+                    <h3>{SKILL_LABELS[category] || category}</h3>
+                    <p>{list.join(' · ')}</p>
+                  </div>
+                ))}
+              </div>
+
+              <h2 className={styles.subHeading}>Education</h2>
+              <div className={styles.entryList}>
+                {portfolio.education.map(item => (
+                  <article className={styles.entry} key={item.degree || item.certification}>
+                    <h3>{item.degree || item.certification}</h3>
+                    <span className={styles.entryMeta}>{item.institution} · {item.year}</span>
+                    {item.cgpa && <p>CGPA: {item.cgpa}</p>}
+                  </article>
+                ))}
+              </div>
+
+              <div className={styles.actions}>
+                <button type="button" className={styles.primaryButton} onClick={() => navigate('resume')}>
+                  Request résumé
+                  <DiagArrow size={15} className={styles.inlineArrow} />
+                </button>
+                <button type="button" className={styles.secondaryLink} onClick={() => navigate('contact')}>
+                  Get in touch
+                </button>
+              </div>
+            </section>
+          )}
+
+          {view === 'contact' && (
+            <section className={styles.subPage} aria-labelledby="subpage-heading">
+              <button type="button" className={styles.backButton} onClick={() => navigate('home')}>
+                <ArrowLeft size={16} aria-hidden="true" />
+                <span>Home</span>
+              </button>
+              <h1 id="subpage-heading" ref={subHeadingRef} tabIndex={-1} className={styles.pageTitle}>
+                Get in touch
+              </h1>
+              <p className={styles.pageSubtitle}>Let’s make something useful.</p>
+              <p className={styles.prose}>
+                Have a project in mind, a question, or just want to say hello? Reach out directly by email or connect on GitHub and LinkedIn.
+              </p>
+
+              <ul className={styles.linkRows}>
+                <li>
+                  <a className={styles.linkRow} href={`mailto:${portfolio.contact.email}`}>
+                    <Mail size={19} className={styles.rowIcon} aria-hidden="true" />
+                    <span className={styles.linkRowText}>
+                      <strong>Email</strong>
+                      <small>{portfolio.contact.email}</small>
+                    </span>
+                    <DiagArrow size={16} className={styles.rowArrow} />
+                  </a>
+                </li>
+                <li>
+                  <a className={styles.linkRow} href={githubUrl} target="_blank" rel="noopener noreferrer">
+                    <Github size={19} className={styles.rowIcon} aria-hidden="true" />
+                    <span className={styles.linkRowText}>
+                      <strong>GitHub</strong>
+                      <small>{portfolio.contact.github}</small>
+                    </span>
+                    <DiagArrow size={16} className={styles.rowArrow} />
+                  </a>
+                </li>
+                <li>
+                  <a className={styles.linkRow} href={linkedinUrl} target="_blank" rel="noopener noreferrer">
+                    <Linkedin size={19} className={styles.rowIcon} aria-hidden="true" />
+                    <span className={styles.linkRowText}>
+                      <strong>LinkedIn</strong>
+                      <small>{portfolio.contact.linkedin}</small>
+                    </span>
+                    <DiagArrow size={16} className={styles.rowArrow} />
+                  </a>
+                </li>
+                <li>
+                  <button type="button" className={styles.linkRow} onClick={() => navigate('resume')}>
+                    <FileText size={19} className={styles.rowIcon} aria-hidden="true" />
+                    <span className={styles.linkRowText}>
+                      <strong>Request résumé</strong>
+                      <small>Private copy reviewed before sharing</small>
+                    </span>
+                    <DiagArrow size={16} className={styles.accentArrow} />
+                  </button>
+                </li>
+              </ul>
+            </section>
+          )}
+
+          {view === 'resume' && (
+            <section className={styles.subPage} aria-labelledby="subpage-heading">
+              <button type="button" className={styles.backButton} onClick={() => navigate('home')}>
+                <ArrowLeft size={16} aria-hidden="true" />
+                <span>Home</span>
+              </button>
+              <h1 id="subpage-heading" ref={subHeadingRef} tabIndex={-1} className={styles.pageTitle}>
+                Résumé
+              </h1>
+              <div className={styles.resumeWrap}>
+                <ResumeRequest />
+              </div>
+            </section>
+          )}
+
+          {view === 'menu' && (
+            <section className={styles.subPage} aria-labelledby="subpage-heading">
+              <button type="button" className={styles.backButton} onClick={() => navigate('home')}>
+                <ArrowLeft size={16} aria-hidden="true" />
+                <span>Home</span>
+              </button>
+              <h1 id="subpage-heading" ref={subHeadingRef} tabIndex={-1} className={styles.pageTitle}>
+                Explore
+              </h1>
+              <ul className={styles.linkRows}>
+                {[
+                  ['home', House, 'Home', 'Overview and selected work'],
+                  ['work', BriefcaseBusiness, 'Work', 'All projects and experiments'],
+                  ['writing', PenLine, 'Writing', 'Engineering guides and articles'],
+                  ['about', UserRound, 'About', 'Background, stack, and links'],
+                  ['experience', BriefcaseBusiness, 'Experience', 'Roles, skills, and education'],
+                  ['contact', Mail, 'Contact', 'Start a conversation'],
+                  ['resume', FileText, 'Résumé', 'Request a private copy by email'],
+                ].map(([target, Icon, label, caption]) => (
+                  <li key={target}>
+                    <button type="button" className={styles.linkRow} onClick={() => navigate(target)}>
+                      <Icon size={18} className={styles.rowIcon} aria-hidden="true" />
+                      <span className={styles.linkRowText}>
+                        <strong>{label}</strong>
+                        <small>{caption}</small>
+                      </span>
+                      <DiagArrow size={16} className={styles.rowArrow} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </main>
+
+        <footer className={styles.footer}>
+          <div className={styles.footerRule} />
+          <div className={styles.footerRow}>
+            <span className={styles.location}>Bengaluru, India</span>
+            {view === 'resume' ? (
+              <button
+                type="button"
+                className={styles.footerAction}
+                onClick={() => navigate('contact')}
+              >
+                <span>Get in touch</span>
+                <DiagArrow size={16} className={styles.accentArrow} />
+              </button>
+            ) : (
+              <button
+                type="button"
+                className={styles.footerAction}
+                onClick={() => navigate('resume')}
+              >
+                <span>Request résumé</span>
+                <DiagArrow size={16} className={styles.accentArrow} />
+              </button>
+            )}
           </div>
-        </section>
-      </>}
-
-      <nav className={`${styles.dock} ${styles.glass}`} aria-label="Main navigation">
-        {[['home', House, 'Home'], ['work', BriefcaseBusiness, 'Work'], ['me', UserRound, 'Me']].map(([target, Icon, label]) => <button ref={target === 'work' ? workRef : undefined} key={target} className={selectedDock === target ? styles.activeDock : ''} aria-current={selectedDock === target ? 'page' : undefined} onClick={() => navigate(target)}><Icon size={22} strokeWidth={1.8} fill={selectedDock === target && target !== 'me' ? 'currentColor' : 'none'} /><span>{label}</span></button>)}
-      </nav>
-    </main>
+        </footer>
+      </div>
+    </div>
   );
 }

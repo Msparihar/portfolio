@@ -166,9 +166,9 @@ export default function RootLayout({ children }) {
         <link rel="dns-prefetch" href="//blog.futuresmart.ai" />
         <link rel="dns-prefetch" href="//images.unsplash.com" />
         <link rel="dns-prefetch" href="//res.cloudinary.com" />
-        {/* Preload Ghibli wallpaper — first-paint LCP asset for Welcome screen */}
+        {/* Preload first-paint LCP assets: desktop Ghibli wallpaper and mobile Blue Horizon banner */}
         <link rel="preload" as="image" href="/images/worlds/ghibli/wallpaper.webp" type="image/webp" media="(min-width: 1024px), (min-width: 768px) and (hover: hover)" />
-        <link rel="preload" as="image" href="/images/worlds/ghibli/mobile-landscape.webp" type="image/webp" media="(max-width: 767px), (max-width: 1023px) and (hover: none) and (pointer: coarse)" />
+        <link rel="preload" as="image" href="/images/mobile/blue-horizon-masthead.webp" type="image/webp" media="(max-width: 767px), (max-width: 1023px) and (hover: none) and (pointer: coarse)" />
       </head>
       <body suppressHydrationWarning>
         {/* FOUC prevention — apply saved world vars to :root before React mounts */}
