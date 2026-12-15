@@ -6,6 +6,7 @@ import { getCurrentWorldId, getWorldFileIcon, createWorldChangeListener, getGhib
 import PoemFooter from '@/components/welcome/PoemFooter';
 import GlassShimmerOverlay from '@/components/effects/GlassShimmerOverlay';
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
+import { slugifyProject, trackEvent } from '@/lib/analyticsClient';
 
 const GREEN = 'var(--dt-accent)';
 const GREEN_DIM = 'var(--dt-accent-dim)';
@@ -160,26 +161,32 @@ function ProjectPreview({ project, fallbackBackground, hovered, nameStyle }) {
  * Single click opens the project; a double-click opens it once (the second
  * click of the pair is ignored so the visitor doesn't get two tabs).
  */
-function useOpenProject(url) {
+function useOpenProject(url, projectName) {
   const lastOpenRef = useRef(0);
   return useCallback(() => {
     const now = Date.now();
     if (now - lastOpenRef.current < 600) return;
     lastOpenRef.current = now;
-    if (url) window.open(url, '_blank', 'noopener,noreferrer');
-  }, [url]);
+    if (url) {
+      trackEvent('project_open', { target: slugifyProject(projectName) });
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+  }, [url, projectName]);
 }
 
 function ProjectCard({ project, worldId, hovered, onHover }) {
   const isLive = project.live && project.live !== project.github;
   const url = project.live || project.github;
-  const openProject = useOpenProject(url);
+  const openProject = useOpenProject(url, project.name);
   const techTags = (project.techStack || []).slice(0, 3);
   const techOverflow = (project.techStack || []).length - techTags.length;
 
-  const openUrl = (e, target) => {
+  const openUrl = (e, target, kind) => {
     e.stopPropagation();
-    if (target) window.open(target, '_blank', 'noopener,noreferrer');
+    if (target) {
+      trackEvent('external_click', { target: `${slugifyProject(project.name)}-${kind}` });
+      window.open(target, '_blank', 'noopener,noreferrer');
+    }
   };
 
   return (
@@ -294,10 +301,10 @@ function ProjectCard({ project, worldId, hovered, onHover }) {
           fontSize: 11,
         }}>
           {project.live && (
-            <button onClick={(e) => openUrl(e, project.live)} style={linkBtnStyle}>Live ↗</button>
+            <button onClick={(e) => openUrl(e, project.live, 'live')} style={linkBtnStyle}>Live ↗</button>
           )}
           {project.github && (
-            <button onClick={(e) => openUrl(e, project.github)} style={linkBtnStyle}>GitHub ↗</button>
+            <button onClick={(e) => openUrl(e, project.github, 'github')} style={linkBtnStyle}>GitHub ↗</button>
           )}
         </div>
       </div>
@@ -320,12 +327,15 @@ const linkBtnStyle = {
 function GroveCard({ project, dirId, hovered, onHover }) {
   const isLive = project.live && project.live !== project.github;
   const url = project.live || project.github;
-  const openProject = useOpenProject(url);
+  const openProject = useOpenProject(url, project.name);
   const meta = isLive ? 'live' : `${(project.techStack || []).length} skills`;
 
-  const openUrl = (e, target) => {
+  const openUrl = (e, target, kind) => {
     e.stopPropagation();
-    if (target) window.open(target, '_blank', 'noopener,noreferrer');
+    if (target) {
+      trackEvent('external_click', { target: `${slugifyProject(project.name)}-${kind}` });
+      window.open(target, '_blank', 'noopener,noreferrer');
+    }
   };
 
   return (
@@ -398,7 +408,7 @@ function GroveCard({ project, dirId, hovered, onHover }) {
         {project.live && (
           <button
             type="button"
-            onClick={(e) => openUrl(e, project.live)}
+            onClick={(e) => openUrl(e, project.live, 'live')}
             style={groveLinkBtnStyle}
           >
             Live ↗
@@ -407,7 +417,7 @@ function GroveCard({ project, dirId, hovered, onHover }) {
         {project.github && (
           <button
             type="button"
-            onClick={(e) => openUrl(e, project.github)}
+            onClick={(e) => openUrl(e, project.github, 'github')}
             style={groveLinkBtnStyle}
           >
             GitHub ↗

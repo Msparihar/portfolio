@@ -1,85 +1,64 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { usePathname } from "next/navigation";
-import { useMutation } from "@tanstack/react-query";
+import {
+  analyticsClient,
+  isAdminPath,
+  URL_CHANGE_EVENT,
+} from "@/lib/analyticsClient";
 
-function parseUserAgent(ua) {
-  if (!ua) return { device: "unknown", browser: "unknown", os: "unknown" };
-
-  let device = "desktop";
-  if (/mobile/i.test(ua)) device = "mobile";
-  else if (/tablet|ipad/i.test(ua)) device = "tablet";
-
-  let browser = "unknown";
-  if (/chrome/i.test(ua) && !/edge|edg/i.test(ua)) browser = "Chrome";
-  else if (/firefox/i.test(ua)) browser = "Firefox";
-  else if (/safari/i.test(ua) && !/chrome/i.test(ua)) browser = "Safari";
-  else if (/edge|edg/i.test(ua)) browser = "Edge";
-
-  let os = "unknown";
-  if (/windows/i.test(ua)) os = "Windows";
-  else if (/mac/i.test(ua)) os = "macOS";
-  else if (/linux/i.test(ua)) os = "Linux";
-  else if (/android/i.test(ua)) os = "Android";
-  else if (/ios|iphone|ipad/i.test(ua)) os = "iOS";
-
-  return { device, browser, os };
-}
-
-// Capture UTM params at module level before RefCleanup strips them
-let initialUtmParams = null;
-
-function captureUtmParams() {
-  if (initialUtmParams !== null) return initialUtmParams;
-  if (typeof window === "undefined") return {};
-
-  const params = new URLSearchParams(window.location.search);
-  initialUtmParams = {
-    utmSource: params.get("ref") || params.get("utm_source") || null,
-    utmMedium: params.get("utm_medium") || null,
-    utmCampaign: params.get("utm_campaign") || null,
-  };
-  return initialUtmParams;
+// Capture initial ref/utm params immediately on client module evaluation
+// before any component effect or router update can alter the URL.
+if (typeof window !== "undefined" && !isAdminPath(window.location.pathname)) {
+  analyticsClient.captureInitialAttribution();
 }
 
 export default function AnalyticsTracker() {
   const pathname = usePathname();
-  const lastTrackedPath = useRef(null);
-  const utmParams = useRef(captureUtmParams());
-
-  const trackMutation = useMutation({
-    mutationFn: async (data) => {
-      const res = await fetch("/api/analytics/track", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-      if (!res.ok) throw new Error(`Track failed: ${res.status}`);
-      return res.json();
-    },
-  });
 
   useEffect(() => {
-    if (pathname === lastTrackedPath.current) return;
-    lastTrackedPath.current = pathname;
+    if (typeof window === "undefined") return;
+    const currentPathname = pathname || window.location.pathname || "/";
+    if (isAdminPath(currentPathname)) return;
 
-    const { device, browser, os } = parseUserAgent(navigator.userAgent);
+    // Preserve attribution through hydration, then remove only tracking params
+    // while keeping app, os, hash, and all other parameters intact.
+    analyticsClient.captureInitialAttribution();
+    analyticsClient.cleanupTrackingParams();
 
-    trackMutation.mutate({
-      type: "pageview",
-      path: pathname,
-      referrer: document.referrer || null,
-      device,
-      browser,
-      os,
-      utmSource: utmParams.current.utmSource,
-      utmMedium: utmParams.current.utmMedium,
-      utmCampaign: utmParams.current.utmCampaign,
-    });
+    const handleRouteSync = () => {
+      analyticsClient.syncRoute(window.location.pathname || currentPathname);
+    };
 
-    // UTM params only apply to the landing page
-    utmParams.current = { utmSource: null, utmMedium: null, utmCampaign: null };
+    if (analyticsClient.isPageVisible()) {
+      analyticsClient.syncRoute(currentPathname);
+    }
+
+    const onVisibilityOrPrerender = () => {
+      if (analyticsClient.isPageVisible()) {
+        handleRouteSync();
+      }
+    };
+
+    const stopHuman = analyticsClient.watchHuman();
+    const stopLinkClicks = analyticsClient.watchLinkClicks();
+
+    window.addEventListener("popstate", handleRouteSync);
+    window.addEventListener("hashchange", handleRouteSync);
+    window.addEventListener(URL_CHANGE_EVENT, handleRouteSync);
+    document.addEventListener("visibilitychange", onVisibilityOrPrerender);
+    document.addEventListener("prerenderingchange", onVisibilityOrPrerender);
+
+    return () => {
+      stopHuman();
+      stopLinkClicks();
+      window.removeEventListener("popstate", handleRouteSync);
+      window.removeEventListener("hashchange", handleRouteSync);
+      window.removeEventListener(URL_CHANGE_EVENT, handleRouteSync);
+      document.removeEventListener("visibilitychange", onVisibilityOrPrerender);
+      document.removeEventListener("prerenderingchange", onVisibilityOrPrerender);
+    };
   }, [pathname]);
 
   return null;

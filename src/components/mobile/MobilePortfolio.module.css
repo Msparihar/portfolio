@@ -366,6 +366,8 @@
 
 .inlineProjectButton {
   display: inline;
+  contain: none;
+  vertical-align: baseline;
   white-space: nowrap;
   color: var(--ink-body);
 }
@@ -391,12 +393,16 @@
 
 .underlinedLink {
   display: inline;
+  contain: none;
+  vertical-align: baseline;
   color: var(--ink-strong);
   font-weight: 500;
-  text-decoration: underline;
+  text-decoration-line: underline;
+  text-decoration-style: solid;
   text-decoration-color: var(--underline);
   text-decoration-thickness: 1px;
   text-underline-offset: 4px;
+  text-decoration-skip-ink: none;
 }
 
 .underlinedLink:hover {

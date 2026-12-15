@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, BriefcaseBusiness, FileText, Github, House, Linkedin, Mail, PenLine, UserRound } from 'lucide-react';
 import portfolio from '@/config/portfolio.json';
 import ResumeRequest from '@/components/resume/ResumeRequest';
+import { notifyRouteChange } from '@/lib/analyticsClient';
 import LeafMark from './LeafMark';
 import { AppearanceIcon, DiagArrow, ProjectMark, SttGoMark } from './ProjectMarks';
 import styles from './MobilePortfolio.module.css';
@@ -141,9 +142,16 @@ function ProjectMedia({ project, detail = false }) {
   );
 }
 
-function ExternalLink({ href, children, className }) {
+function ExternalLink({ href, children, className, analyticsTarget, analyticsEvent = 'external_click' }) {
   return (
-    <a href={href} className={className} target="_blank" rel="noopener noreferrer">
+    <a
+      href={href}
+      className={className}
+      target="_blank"
+      rel="noopener noreferrer"
+      data-analytics-event={analyticsTarget ? analyticsEvent : undefined}
+      data-analytics-target={analyticsTarget}
+    >
       {children}
       <DiagArrow size={15} className={styles.inlineArrow} />
     </a>
@@ -204,6 +212,7 @@ export default function MobilePortfolio({ onLaunchOs }) {
       url.searchParams.delete('app');
       url.hash = next === 'home' ? '' : next;
       window.history.pushState(null, '', url);
+      notifyRouteChange();
     }
     if (view === 'home' && next !== 'home') {
       returnFocusRef.current = document.activeElement;
@@ -276,6 +285,7 @@ export default function MobilePortfolio({ onLaunchOs }) {
         url.searchParams.delete('app');
         url.hash = target === 'home' ? '' : target;
         window.history.pushState(null, '', url);
+        notifyRouteChange();
         setView(target);
       }
     };
@@ -395,15 +405,15 @@ export default function MobilePortfolio({ onLaunchOs }) {
 
               <p className={styles.socialLine}>
                 Find me on{' '}
-                <a className={styles.underlinedLink} href={githubUrl} target="_blank" rel="noopener noreferrer">
+                <a className={styles.underlinedLink} href={githubUrl} target="_blank" rel="noopener noreferrer" data-analytics-event="external_click" data-analytics-target="github">
                   GitHub
                 </a>
                 ,{' '}
-                <a className={styles.underlinedLink} href={linkedinUrl} target="_blank" rel="noopener noreferrer">
+                <a className={styles.underlinedLink} href={linkedinUrl} target="_blank" rel="noopener noreferrer" data-analytics-event="external_click" data-analytics-target="linkedin">
                   LinkedIn
                 </a>{' '}
                 or{' '}
-                <a className={styles.underlinedLink} href={`mailto:${portfolio.contact.email}`}>
+                <a className={styles.underlinedLink} href={`mailto:${portfolio.contact.email}`} data-analytics-event="contact_click" data-analytics-target="email">
                   email
                 </a>
                 .
@@ -518,7 +528,11 @@ export default function MobilePortfolio({ onLaunchOs }) {
 
               <div className={styles.actions}>
                 {selectedProject.live && (
-                  <ExternalLink className={styles.primaryButton} href={selectedProject.live}>
+                  <ExternalLink
+                    className={styles.primaryButton}
+                    href={selectedProject.live}
+                    analyticsTarget={`${slug(selectedProject)}-${selectedProject === novelWriting ? 'dataset' : 'live'}`}
+                  >
                     {selectedProject === novelWriting
                       ? 'View dataset'
                       : selectedProject.live.includes('github.com')
@@ -527,7 +541,11 @@ export default function MobilePortfolio({ onLaunchOs }) {
                   </ExternalLink>
                 )}
                 {selectedProject.github && (
-                  <ExternalLink className={styles.secondaryLink} href={selectedProject.github}>
+                  <ExternalLink
+                    className={styles.secondaryLink}
+                    href={selectedProject.github}
+                    analyticsTarget={`${slug(selectedProject)}-${selectedProject === novelWriting ? 'model' : 'github'}`}
+                  >
                     {selectedProject === novelWriting ? 'View model' : 'GitHub'}
                   </ExternalLink>
                 )}
@@ -570,6 +588,8 @@ export default function MobilePortfolio({ onLaunchOs }) {
                       href={post.url}
                       target="_blank"
                       rel="noopener noreferrer"
+                      data-analytics-event="external_click"
+                      data-analytics-target={`blog-${post.slug}`}
                     >
                       <div className={styles.articleMeta}>
                         <span>{formatDate(post.date)}</span>
@@ -593,7 +613,7 @@ export default function MobilePortfolio({ onLaunchOs }) {
 
               {hashnodeUrl && (
                 <div className={styles.sectionFooter}>
-                  <ExternalLink className={styles.accentLink} href={hashnodeUrl}>
+                  <ExternalLink className={styles.accentLink} href={hashnodeUrl} analyticsTarget="hashnode">
                     More posts on Hashnode
                   </ExternalLink>
                 </div>
@@ -668,7 +688,12 @@ export default function MobilePortfolio({ onLaunchOs }) {
 
               <div className={styles.socialRowList}>
                 {portfolio.socials.map(social => (
-                  <ExternalLink key={social.platform} className={styles.secondaryLink} href={social.url}>
+                  <ExternalLink
+                    key={social.platform}
+                    className={styles.secondaryLink}
+                    href={social.url}
+                    analyticsTarget={social.platform.toLowerCase()}
+                  >
                     {social.platform}
                   </ExternalLink>
                 ))}
@@ -749,7 +774,7 @@ export default function MobilePortfolio({ onLaunchOs }) {
 
               <ul className={styles.linkRows}>
                 <li>
-                  <a className={styles.linkRow} href={`mailto:${portfolio.contact.email}`}>
+                  <a className={styles.linkRow} href={`mailto:${portfolio.contact.email}`} data-analytics-event="contact_click" data-analytics-target="email">
                     <Mail size={19} className={styles.rowIcon} aria-hidden="true" />
                     <span className={styles.linkRowText}>
                       <strong>Email</strong>
@@ -759,7 +784,7 @@ export default function MobilePortfolio({ onLaunchOs }) {
                   </a>
                 </li>
                 <li>
-                  <a className={styles.linkRow} href={githubUrl} target="_blank" rel="noopener noreferrer">
+                  <a className={styles.linkRow} href={githubUrl} target="_blank" rel="noopener noreferrer" data-analytics-event="contact_click" data-analytics-target="github">
                     <Github size={19} className={styles.rowIcon} aria-hidden="true" />
                     <span className={styles.linkRowText}>
                       <strong>GitHub</strong>
@@ -769,7 +794,7 @@ export default function MobilePortfolio({ onLaunchOs }) {
                   </a>
                 </li>
                 <li>
-                  <a className={styles.linkRow} href={linkedinUrl} target="_blank" rel="noopener noreferrer">
+                  <a className={styles.linkRow} href={linkedinUrl} target="_blank" rel="noopener noreferrer" data-analytics-event="contact_click" data-analytics-target="linkedin">
                     <Linkedin size={19} className={styles.rowIcon} aria-hidden="true" />
                     <span className={styles.linkRowText}>
                       <strong>LinkedIn</strong>

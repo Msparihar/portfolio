@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import portfolioData from '@/config/portfolio.json';
 import { getCurrentWorldId, createWorldChangeListener, getGhibliPoemFooter } from '@/config/worldContent';
 import PoemFooter from '@/components/welcome/PoemFooter';
+import { trackEvent } from '@/lib/analyticsClient';
 
 const GREEN = 'var(--dt-accent)';
 const GREEN_BG = 'var(--dt-accent-soft-2)';
@@ -961,7 +962,10 @@ function DefaultMail() {
               <p>
                 You can also reach me at{' '}
                 <span
-                  onClick={() => window.open(`mailto:${contact.email}`, '_blank')}
+                  onClick={() => {
+                    trackEvent('contact_click', { target: 'email' });
+                    window.open(`mailto:${contact.email}`, '_blank');
+                  }}
                   style={{ color: GREEN, cursor: 'pointer', textDecoration: 'underline' }}
                 >
                   {contact.email}

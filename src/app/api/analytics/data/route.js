@@ -1,6 +1,22 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { cookies } from "next/headers";
+import {
+  MAX_EVENT_ROWS,
+  MAX_REFERRER_ROWS,
+  MAX_SESSION_EVENTS_FETCH,
+  MAX_SESSION_PAGEVIEWS_FETCH,
+  MAX_SOURCE_GROUPS_FETCH,
+  MAX_TRAFFIC_SOURCES,
+  MAX_UTM_ROWS,
+  aggregateReferrerGroups,
+  aggregateTrafficSources,
+  clampLimit,
+  formatEventDisplayName,
+  sanitizePath,
+  sanitizeSlug,
+  serializeSessionJourney,
+} from "@/lib/adminAnalytics";
 
 // Check authentication
 async function isAuthenticated() {
@@ -39,6 +55,13 @@ export async function GET(request) {
         return NextResponse.json(await getEventStats(startDate));
       case "utm":
         return NextResponse.json(await getUtmStats(startDate));
+      case "sessions": {
+        const limit = clampLimit(searchParams.get("limit"));
+        const engagedOnly = searchParams.get("engaged") === "true";
+        return NextResponse.json(
+          await getRecentSessions(startDate, { limit, engagedOnly })
+        );
+      }
       default:
         return NextResponse.json({ error: "Invalid metric" }, { status: 400 });
     }
@@ -64,31 +87,78 @@ function getStartDate(range) {
   }
 }
 
+function mergeSanitizedPaths(rows, limit) {
+  const buckets = new Map();
+  for (const row of rows) {
+    const cleanPath = sanitizePath(row.path);
+    const count = row._count?.path || 0;
+    const existing = buckets.get(cleanPath);
+    if (existing) {
+      existing.views += count;
+      if (typeof row._avg?.duration === "number") {
+        existing.durationWeighted += row._avg.duration * count;
+        existing.durationCount += count;
+      }
+      if (typeof row._avg?.scrollDepth === "number") {
+        existing.scrollWeighted += row._avg.scrollDepth * count;
+        existing.scrollCount += count;
+      }
+    } else {
+      buckets.set(cleanPath, {
+        path: cleanPath,
+        views: count,
+        durationWeighted:
+          typeof row._avg?.duration === "number" ? row._avg.duration * count : 0,
+        durationCount: typeof row._avg?.duration === "number" ? count : 0,
+        scrollWeighted:
+          typeof row._avg?.scrollDepth === "number" ? row._avg.scrollDepth * count : 0,
+        scrollCount: typeof row._avg?.scrollDepth === "number" ? count : 0,
+      });
+    }
+  }
+
+  return Array.from(buckets.values())
+    .sort((a, b) => b.views - a.views)
+    .slice(0, limit);
+}
+
 async function getOverviewStats(startDate) {
-  const [pageViews, uniqueVisitors, sessions, topPages, recentPageViews] =
-    await Promise.all([
-      prisma.pageView.count({
-        where: { viewedAt: { gte: startDate } },
-      }),
-      prisma.visitor.count({
-        where: { firstSeenAt: { gte: startDate } },
-      }),
-      prisma.session.count({
-        where: { startedAt: { gte: startDate } },
-      }),
-      prisma.pageView.groupBy({
-        by: ["path"],
-        where: { viewedAt: { gte: startDate } },
-        _count: { path: true },
-        orderBy: { _count: { path: "desc" } },
-        take: 10,
-      }),
-      prisma.pageView.findMany({
-        where: { viewedAt: { gte: startDate } },
-        select: { viewedAt: true },
-        orderBy: { viewedAt: "asc" },
-      }),
-    ]);
+  const [
+    pageViews,
+    uniqueVisitors,
+    sessions,
+    engagedSessions,
+    topPages,
+    recentPageViews,
+  ] = await Promise.all([
+    prisma.pageView.count({
+      where: { viewedAt: { gte: startDate } },
+    }),
+    prisma.visitor.count({
+      where: { firstSeenAt: { gte: startDate } },
+    }),
+    prisma.session.count({
+      where: { startedAt: { gte: startDate } },
+    }),
+    prisma.session.count({
+      where: {
+        startedAt: { gte: startDate },
+        events: { some: { name: "engaged" } },
+      },
+    }),
+    prisma.pageView.groupBy({
+      by: ["path"],
+      where: { viewedAt: { gte: startDate } },
+      _count: { path: true },
+      orderBy: { _count: { path: "desc" } },
+      take: 30,
+    }),
+    prisma.pageView.findMany({
+      where: { viewedAt: { gte: startDate } },
+      select: { viewedAt: true },
+      orderBy: { viewedAt: "asc" },
+    }),
+  ]);
 
   // Group by date for daily chart
   const dailyStats = {};
@@ -102,17 +172,20 @@ async function getOverviewStats(startDate) {
     views,
   }));
 
+  const normalizedTopPages = mergeSanitizedPaths(topPages, 10).map((p) => ({
+    path: p.path,
+    views: p.views,
+  }));
+
   return {
     summary: {
       pageViews,
       uniqueVisitors,
       sessions,
+      engagedSessions,
       avgPagesPerSession: sessions > 0 ? (pageViews / sessions).toFixed(1) : 0,
     },
-    topPages: topPages.map((p) => ({
-      path: p.path,
-      views: p._count.path,
-    })),
+    topPages: normalizedTopPages,
     dailyStats: dailyChartData,
   };
 }
@@ -124,60 +197,44 @@ async function getPageStats(startDate) {
     _count: { path: true },
     _avg: { duration: true, scrollDepth: true },
     orderBy: { _count: { path: "desc" } },
-    take: 50,
+    take: 100,
   });
 
   return {
-    pages: pages.map((p) => ({
+    pages: mergeSanitizedPaths(pages, 50).map((p) => ({
       path: p.path,
-      views: p._count.path,
-      avgDuration: Math.round(p._avg.duration || 0),
-      avgScrollDepth: Math.round(p._avg.scrollDepth || 0),
+      views: p.views,
+      avgDuration:
+        p.durationCount > 0 ? Math.round(p.durationWeighted / p.durationCount) : 0,
+      avgScrollDepth:
+        p.scrollCount > 0 ? Math.round(p.scrollWeighted / p.scrollCount) : 0,
     })),
   };
 }
 
 async function getReferrerStats(startDate) {
-  const referrers = await prisma.session.groupBy({
-    by: ["referrer"],
-    where: {
-      startedAt: { gte: startDate },
-      referrer: { not: null },
-    },
-    _count: { referrer: true },
-    orderBy: { _count: { referrer: "desc" } },
-    take: 20,
-  });
+  const [referrers, directCount] = await Promise.all([
+    prisma.session.groupBy({
+      by: ["referrer"],
+      where: {
+        startedAt: { gte: startDate },
+        referrer: { not: null },
+      },
+      _count: { id: true },
+      orderBy: { _count: { id: "desc" } },
+      take: 1000,
+    }),
+    prisma.session.count({
+      where: {
+        startedAt: { gte: startDate },
+        referrer: null,
+      },
+    }),
+  ]);
 
-  // Parse referrer domains
-  const referrerData = referrers.map((r) => {
-    let domain = "Direct";
-    if (r.referrer) {
-      try {
-        domain = new URL(r.referrer).hostname;
-      } catch {
-        domain = r.referrer;
-      }
-    }
-    return {
-      referrer: domain,
-      sessions: r._count.referrer,
-    };
-  });
-
-  // Count direct traffic
-  const directCount = await prisma.session.count({
-    where: {
-      startedAt: { gte: startDate },
-      referrer: null,
-    },
-  });
-
-  if (directCount > 0) {
-    referrerData.unshift({ referrer: "Direct", sessions: directCount });
-  }
-
-  return { referrers: referrerData };
+  return {
+    referrers: aggregateReferrerGroups(referrers, directCount, MAX_REFERRER_ROWS),
+  };
 }
 
 async function getGeographyStats(startDate) {
@@ -245,75 +302,168 @@ async function getEventStats(startDate) {
     where: { createdAt: { gte: startDate } },
     _count: { name: true },
     orderBy: { _count: { name: "desc" } },
-    take: 20,
+    take: 50,
   });
 
+  const merged = new Map();
+  for (const e of events) {
+    const safeName = sanitizeSlug(e.name, 48);
+    if (!safeName) continue;
+    const key = safeName.toLowerCase();
+    const existing = merged.get(key);
+    if (existing) {
+      existing.count += e._count.name;
+    } else {
+      merged.set(key, {
+        name: key,
+        label: formatEventDisplayName(key),
+        count: e._count.name,
+      });
+    }
+  }
+
   return {
-    events: events.map((e) => ({
-      name: e.name,
-      count: e._count.name,
-    })),
+    events: Array.from(merged.values())
+      .sort((a, b) => b.count - a.count)
+      .slice(0, MAX_EVENT_ROWS),
   };
 }
 
+function aggregateSafeUtmField(rows, fieldKey, maxRows) {
+  const buckets = new Map();
+  for (const row of rows) {
+    const safe = sanitizeSlug(row[fieldKey], 32);
+    if (!safe) continue;
+    const normalized = safe.toLowerCase();
+    const count = row._count?.id || 0;
+    if (count <= 0) continue;
+    buckets.set(normalized, (buckets.get(normalized) || 0) + count);
+  }
+
+  return Array.from(buckets.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, maxRows);
+}
+
 async function getUtmStats(startDate) {
-  // Get sessions with UTM data
-  const [sources, mediums, campaigns, totalSessions] = await Promise.all([
-    prisma.session.groupBy({
-      by: ["utmSource"],
-      where: {
-        startedAt: { gte: startDate },
-        utmSource: { not: null },
-      },
-      _count: { utmSource: true },
-      orderBy: { _count: { utmSource: "desc" } },
-      take: 20,
-    }),
-    prisma.session.groupBy({
-      by: ["utmMedium"],
-      where: {
-        startedAt: { gte: startDate },
-        utmMedium: { not: null },
-      },
-      _count: { utmMedium: true },
-      orderBy: { _count: { utmMedium: "desc" } },
-      take: 20,
-    }),
-    prisma.session.groupBy({
-      by: ["utmCampaign"],
-      where: {
-        startedAt: { gte: startDate },
-        utmCampaign: { not: null },
-      },
-      _count: { utmCampaign: true },
-      orderBy: { _count: { utmCampaign: "desc" } },
-      take: 20,
-    }),
+  const [sessionSourceGroups, mediums, campaigns, totalSessions] =
+    await Promise.all([
+      prisma.session.groupBy({
+        by: ["utmSource", "referrer"],
+        where: { startedAt: { gte: startDate } },
+        _count: { id: true },
+        orderBy: { _count: { id: "desc" } },
+        take: MAX_SOURCE_GROUPS_FETCH,
+      }),
+      prisma.session.groupBy({
+        by: ["utmMedium"],
+        where: {
+          startedAt: { gte: startDate },
+          utmMedium: { not: null },
+        },
+        _count: { id: true },
+        orderBy: { _count: { id: "desc" } },
+        take: 50,
+      }),
+      prisma.session.groupBy({
+        by: ["utmCampaign"],
+        where: {
+          startedAt: { gte: startDate },
+          utmCampaign: { not: null },
+        },
+        _count: { id: true },
+        orderBy: { _count: { id: "desc" } },
+        take: 50,
+      }),
+      prisma.session.count({
+        where: { startedAt: { gte: startDate } },
+      }),
+    ]);
+
+  const sources = aggregateTrafficSources(
+    sessionSourceGroups,
+    totalSessions,
+    MAX_TRAFFIC_SOURCES
+  );
+
+  return {
+    sources,
+    mediums: aggregateSafeUtmField(mediums, "utmMedium", MAX_UTM_ROWS).map(
+      ([medium, sessions]) => ({ medium, sessions })
+    ),
+    campaigns: aggregateSafeUtmField(campaigns, "utmCampaign", MAX_UTM_ROWS).map(
+      ([campaign, sessions]) => ({ campaign, sessions })
+    ),
+    totalSessions,
+  };
+}
+
+async function getRecentSessions(startDate, { limit, engagedOnly }) {
+  const baseWhere = { startedAt: { gte: startDate } };
+  const listWhere = engagedOnly
+    ? { ...baseWhere, events: { some: { name: "engaged" } } }
+    : baseWhere;
+
+  const [totalSessions, engagedSessions, rawSessions] = await Promise.all([
+    prisma.session.count({ where: baseWhere }),
     prisma.session.count({
-      where: { startedAt: { gte: startDate } },
+      where: {
+        ...baseWhere,
+        events: { some: { name: "engaged" } },
+      },
+    }),
+    prisma.session.findMany({
+      where: listWhere,
+      orderBy: { startedAt: "desc" },
+      take: limit,
+      select: {
+        startedAt: true,
+        endedAt: true,
+        referrer: true,
+        utmSource: true,
+        entryPage: true,
+        visitor: {
+          select: {
+            device: true,
+            browser: true,
+            os: true,
+            country: true,
+          },
+        },
+        pageViews: {
+          orderBy: { viewedAt: "asc" },
+          take: MAX_SESSION_PAGEVIEWS_FETCH,
+          select: {
+            path: true,
+            viewedAt: true,
+            duration: true,
+          },
+        },
+        events: {
+          orderBy: { createdAt: "asc" },
+          take: MAX_SESSION_EVENTS_FETCH,
+          select: {
+            name: true,
+            properties: true,
+            createdAt: true,
+          },
+        },
+      },
     }),
   ]);
 
-  // Calculate direct traffic (no UTM source)
-  const utmTraffic = sources.reduce((sum, s) => sum + s._count.utmSource, 0);
-  const directTraffic = totalSessions - utmTraffic;
+  const sessions = rawSessions.map((session, idx) =>
+    serializeSessionJourney(session, idx)
+  );
 
   return {
-    sources: [
-      ...(directTraffic > 0 ? [{ source: "direct", sessions: directTraffic }] : []),
-      ...sources.map((s) => ({
-        source: s.utmSource,
-        sessions: s._count.utmSource,
-      })),
-    ],
-    mediums: mediums.map((m) => ({
-      medium: m.utmMedium,
-      sessions: m._count.utmMedium,
-    })),
-    campaigns: campaigns.map((c) => ({
-      campaign: c.utmCampaign,
-      sessions: c._count.utmCampaign,
-    })),
-    totalSessions,
+    sessions,
+    summary: {
+      totalSessions,
+      engagedSessions,
+      shown: sessions.length,
+      limit,
+      engagedOnly,
+    },
   };
 }

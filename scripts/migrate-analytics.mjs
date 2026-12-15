@@ -1,17 +1,16 @@
 /**
  * Migrate analytics data from Supabase to self-hosted PostgreSQL.
  *
- * Usage: node scripts/migrate-analytics.mjs
+ * Usage:
+ *   ANALYTICS_SOURCE_DATABASE_URL="postgresql://..." \
+ *   ANALYTICS_TARGET_DATABASE_URL="postgresql://..." \
+ *   node scripts/migrate-analytics.mjs
  *
  * Prerequisites: bun add -D pg
  */
 
-import pg from "pg";
-
-const OLD_URL =
-  "postgresql://postgres.frulheyezwzijrejiflr:manishsparihar_4692@aws-0-ap-south-1.pooler.supabase.com:5432/postgres";
-const NEW_URL =
-  "postgresql://portfolio:%2Amsparihar@72.60.96.109:5435/portfolio";
+const SOURCE_URL_ENV = "ANALYTICS_SOURCE_DATABASE_URL";
+const TARGET_URL_ENV = "ANALYTICS_TARGET_DATABASE_URL";
 
 const TABLES = ["Visitor", "Session", "PageView", "Event"];
 
@@ -62,13 +61,34 @@ const COLUMNS = {
   ],
 };
 
+function getRequiredEnv(name) {
+  const value = process.env[name]?.trim();
+  return value ? value : null;
+}
+
 function quoted(col) {
   return `"${col}"`;
 }
 
 async function main() {
-  const oldClient = new pg.Client({ connectionString: OLD_URL });
-  const newClient = new pg.Client({ connectionString: NEW_URL });
+  const oldUrl = getRequiredEnv(SOURCE_URL_ENV);
+  const newUrl = getRequiredEnv(TARGET_URL_ENV);
+
+  const missingVars = [
+    !oldUrl && SOURCE_URL_ENV,
+    !newUrl && TARGET_URL_ENV,
+  ].filter(Boolean);
+
+  if (missingVars.length > 0) {
+    console.error(
+      `Missing required environment variable(s): ${missingVars.join(", ")}`
+    );
+    process.exit(1);
+  }
+
+  const { default: pg } = await import("pg");
+  const oldClient = new pg.Client({ connectionString: oldUrl });
+  const newClient = new pg.Client({ connectionString: newUrl });
 
   try {
     console.log("Connecting to source (Supabase)...");

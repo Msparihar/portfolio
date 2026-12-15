@@ -3,6 +3,7 @@
 import { useId, useState } from 'react';
 import styles from './ResumeRequest.module.css';
 import portfolio from '@/config/portfolio.json';
+import { trackEvent } from '@/lib/analyticsClient';
 
 export default function ResumeRequest() {
   const id = useId();
@@ -24,6 +25,7 @@ export default function ResumeRequest() {
       const result = await response.json();
       if (!response.ok || result.success !== true) throw new Error(result.error || 'Your request could not be sent. Please try again.');
       setState('sent');
+      trackEvent('resume_request', { target: 'resume_form' });
     } catch (failure) {
       setError(failure.message || 'Your request could not be sent. Please try again.');
       setState('idle');
@@ -37,7 +39,7 @@ export default function ResumeRequest() {
       <label htmlFor={id}>Your email</label>
       <input id={id} type="email" name="email" autoComplete="email" inputMode="email" required maxLength={254} value={email} onChange={event => setEmail(event.target.value)} disabled={state === 'sending'} aria-describedby={`${id}-note${error ? ` ${id}-error` : ''}`} />
       <p id={`${id}-note`} className={styles.note}>This sends a request to me. It does not send an automatic email or attachment to you.</p>
-      {error && <div id={`${id}-error`} role="alert" className={styles.error}><p>{error}</p><p>You can also <a href={`mailto:${portfolio.contact.email}?subject=R%C3%A9sum%C3%A9%20request`}>email me to request a copy</a>.</p></div>}
+      {error && <div id={`${id}-error`} role="alert" className={styles.error}><p>{error}</p><p>You can also <a href={`mailto:${portfolio.contact.email}?subject=R%C3%A9sum%C3%A9%20request`} data-analytics-event="contact_click" data-analytics-target="resume_email">email me to request a copy</a>.</p></div>}
       <button type="submit" disabled={state === 'sending'}>{state === 'sending' ? 'Sending request…' : 'Request résumé'}</button>
     </form>}
   </section>;
