@@ -1,12 +1,6 @@
-import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from 'bun:test';
-
-const sendContactMessageMock = mock(async () => ({ success: true }));
-
-mock.module('@/lib/email', () => ({
-  sendContactMessage: sendContactMessageMock,
-}));
-
-const { POST } = await import('../src/app/api/contact/route.js');
+import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
+import * as email from '../src/lib/email.js';
+import { POST } from '../src/app/api/contact/route.js';
 
 const CHROME_UA =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
@@ -47,13 +41,15 @@ function makeRequest(body, { headers = {}, url = 'https://manishsingh.tech/api/c
 
 describe('POST /api/contact anti-spam protection', () => {
   let dateNowSpy = null;
+  let sendContactMessageMock;
 
   beforeEach(() => {
-    sendContactMessageMock.mockReset();
-    sendContactMessageMock.mockImplementation(async () => ({ success: true }));
+    sendContactMessageMock = spyOn(email, 'sendContactMessage')
+      .mockImplementation(async () => ({ success: true }));
   });
 
   afterEach(() => {
+    sendContactMessageMock.mockRestore();
     if (dateNowSpy) {
       dateNowSpy.mockRestore();
       dateNowSpy = null;
