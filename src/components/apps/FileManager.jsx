@@ -543,7 +543,7 @@ function GroveLayout({ selectedDir, setSelectedDir, projects, poemText, mode, on
       </div>
 
       {/* Main panel */}
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflowY: 'auto' }}>
+      <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'auto' }}>
         {/* Header */}
         <div style={{
           display: 'flex',

@@ -684,6 +684,10 @@
 /* Soft nature-themed window styling */
 .desktop-canvas.world-ghibli .window-panel {
   border-radius: 16px !important;
+  --dt-surface: #faf6ed;
+  --dt-surface-secondary: rgba(242, 236, 223, 0.98);
+  --dt-surface-tertiary: rgba(233, 225, 208, 0.98);
+  --dt-surface-deep: rgba(240, 232, 216, 0.98);
 }
 
 /* Warm soft shadow on windows (override the dark shadow vars don't fully cover) */

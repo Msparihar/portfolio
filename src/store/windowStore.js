@@ -4,6 +4,12 @@ import { getWorldAppTitle, isWorldId } from '@/config/worldContent';
 import { getProjectsWindowLayout } from '@/components/desktop/stickyNoteLayout';
 
 const APP_DEFAULTS = {
+  resume: {
+    title: 'Request résumé',
+    icon: '📄',
+    defaultPos: { x: 240, y: 100 },
+    defaultSize: { width: 540, height: 520 },
+  },
   terminal: {
     title: 'Terminal',
     icon: '🖥️',
@@ -111,8 +117,9 @@ export const useWindowStore = create(
       defaultSize: { width: 700, height: 480 },
     };
 
-    const rawWorldId = typeof window !== 'undefined' ? localStorage.getItem('portfolio_world') : null;
-    const activeWorldId = rawWorldId && isWorldId(rawWorldId) ? rawWorldId : null;
+    let rawWorldId = null;
+    try { rawWorldId = typeof window !== 'undefined' ? localStorage.getItem('portfolio_world') : null; } catch { /* Use the default world when storage is unavailable. */ }
+    const activeWorldId = rawWorldId && isWorldId(rawWorldId) ? rawWorldId : 'ghibli';
     const themedTitle = (activeWorldId && defaults.worldWindowTitles?.[activeWorldId])
       || getWorldAppTitle(activeWorldId, appId, defaults.title);
 
@@ -132,7 +139,13 @@ export const useWindowStore = create(
       notedLayout = getProjectsWindowLayout(layoutWorldId, window.innerWidth, window.innerHeight, layoutSize);
     }
 
-    const resolvedSize = opts.size ?? saved?.size ?? notedLayout?.size ?? { ...worldSize };
+    const defaultSize = activeWorldId === 'ghibli' && !saved && typeof window !== 'undefined'
+      ? {
+        width: Math.min(worldSize.width, Math.max(320, window.innerWidth - 24)),
+        height: Math.min(worldSize.height, Math.max(200, window.innerHeight - 48 - 86)),
+      }
+      : { ...worldSize };
+    const resolvedSize = opts.size ?? saved?.size ?? notedLayout?.size ?? defaultSize;
 
     let resolvedPosition;
     if (opts.position) {
@@ -147,9 +160,10 @@ export const useWindowStore = create(
       const cascade = openCount * 24;
       const cx = Math.round((innerWidth - resolvedSize.width) / 2) + cascade;
       const cy = Math.round((innerHeight - resolvedSize.height) / 2) + cascade;
+      const bottomMargin = activeWorldId === 'ghibli' ? 86 : 12;
       resolvedPosition = {
         x: Math.max(12, Math.min(cx, innerWidth - resolvedSize.width - 12)),
-        y: Math.max(48, Math.min(cy, innerHeight - resolvedSize.height - 12)),
+        y: Math.max(48, Math.min(cy, innerHeight - resolvedSize.height - bottomMargin)),
       };
     } else {
       resolvedPosition = { ...defaults.defaultPos };

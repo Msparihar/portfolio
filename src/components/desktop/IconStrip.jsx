@@ -35,10 +35,6 @@ export default function IconStrip() {
   useEffect(() => createWorldChangeListener(setWorldId), []);
 
   const handleClick = (action) => {
-    if (action === 'resume') {
-      window.open('/resume.pdf', '_blank', 'noopener,noreferrer');
-      return;
-    }
     if (action === 'lab3d') {
       window.location.href = '/lab/3d';
       return;

@@ -3,8 +3,6 @@
 import { useSyncExternalStore } from 'react';
 import dynamic from 'next/dynamic';
 import MobilePortfolio from '@/components/mobile/MobilePortfolio';
-import LeafMark from '@/components/mobile/LeafMark';
-import styles from '@/components/mobile/MobilePortfolio.module.css';
 
 const mobileQuery = '(max-width: 767px), (max-width: 1023px) and (hover: none) and (pointer: coarse)';
 const DesktopExperience = dynamic(() => import('./DesktopExperience'), { ssr: false });
@@ -18,6 +16,6 @@ const getServerSnapshot = () => null;
 
 export default function DesktopPage({ githubData }) {
   const mobile = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-  if (mobile === null) return <div className={styles.initialLoader} role="status"><LeafMark /><span>Opening a little world…</span></div>;
+  if (mobile === null) return null;
   return mobile ? <MobilePortfolio /> : <DesktopExperience githubData={githubData} />;
 }

@@ -36,11 +36,14 @@ export function getProjectsWindowLayout(worldId, viewportWidth, viewportHeight, 
   if (!noteFitsRight(worldId, viewportWidth)) return null;
   const available = viewportWidth - getNoteGutter(worldId);
   const width = Math.min(defaultSize.width, available - WINDOW_MARGIN);
-  const height = defaultSize.height;
+  const bottomMargin = worldId === 'ghibli' ? 86 : 12;
+  const height = worldId === 'ghibli'
+    ? Math.min(defaultSize.height, Math.max(200, viewportHeight - 48 - bottomMargin))
+    : defaultSize.height;
   const x = Math.max(WINDOW_MARGIN, Math.round((available - width) / 2));
   const y = Math.max(48, Math.min(
     Math.round((viewportHeight - height) / 2),
-    viewportHeight - height - 12,
+    viewportHeight - height - bottomMargin,
   ));
   return { size: { width, height }, position: { x, y } };
 }

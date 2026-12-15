@@ -13,10 +13,6 @@ export default function GhibliDock({ worldId }) {
 
   const handleTileClick = (tile) => {
     if (!tile.appId) return;
-    if (tile.appId === 'resume') {
-      window.open('/resume.pdf', '_blank', 'noopener,noreferrer');
-      return;
-    }
     if (tile.appId === 'lab3d') {
       window.location.href = '/lab/3d';
       return;

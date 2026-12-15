@@ -2,17 +2,16 @@
 
 import { useRef, useState, useEffect, useCallback } from 'react';
 
-const TILE_BASE = 60;
-const TILE_MAX = 86;
+const TILE_BASE = 44;
+const TILE_MAX = 64;
 const MAGNIFY_RADIUS = 2;
 
 function getMagnifiedSize(hoveredIndex, tileIndex) {
   if (hoveredIndex === null) return TILE_BASE;
   const dist = Math.abs(hoveredIndex - tileIndex);
-  if (dist === 0) return TILE_MAX;
   if (dist <= MAGNIFY_RADIUS) {
-    const falloff = 1 - dist / (MAGNIFY_RADIUS + 1);
-    return TILE_BASE + (TILE_MAX - TILE_BASE) * falloff * 0.5;
+    const falloff = (1 + Math.cos(dist / MAGNIFY_RADIUS * Math.PI)) / 2;
+    return TILE_BASE + (TILE_MAX - TILE_BASE) * falloff;
   }
   return TILE_BASE;
 }
@@ -83,19 +82,17 @@ function TileIcon({ appId }) {
   );
 }
 
-function DockTile({ tile, size, isHovered, onMouseEnter, onMouseLeave, onClick, showLabel, prefersReducedMotion }) {
-  const liftY = isHovered && !prefersReducedMotion ? -9 : 0;
-  const scale = prefersReducedMotion ? 1 : size / TILE_BASE;
+function DockTile({ tile, size, onMouseEnter, onMouseLeave, onClick, showLabel, prefersReducedMotion }) {
   const shadow = tile.shadowTint
     ? `0 6px 14px ${tile.shadowTint}88, 0 2px 4px rgba(0,0,0,0.20)`
     : `0 3px 6px ${tile.gradient[1]}72`;
 
   return (
-    <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+    <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', flex: '0 1 auto', minWidth: 36, width: size, transition: prefersReducedMotion ? 'none' : 'width 100ms ease-out' }}>
       {showLabel && (
         <div style={{
           position: 'absolute',
-          bottom: size + 12,
+          bottom: size + 10,
           left: '50%',
           transform: 'translateX(-50%)',
           background: 'rgba(15, 28, 20, 0.95)',
@@ -131,10 +128,13 @@ function DockTile({ tile, size, isHovered, onMouseEnter, onMouseLeave, onClick, 
         onClick={() => onClick(tile)}
         onMouseEnter={onMouseEnter}
         onMouseLeave={onMouseLeave}
+        onFocus={onMouseEnter}
+        onBlur={onMouseLeave}
         style={{
-          width: TILE_BASE,
-          height: TILE_BASE,
-          borderRadius: 15,
+          width: '100%',
+          height: 'auto',
+          aspectRatio: '1',
+          borderRadius: 12,
           border: '1px solid rgba(255,255,255,0.58)',
           background: `linear-gradient(135deg, ${tile.gradient[0]}, ${tile.gradient[1]})`,
           boxShadow: shadow,
@@ -143,11 +143,10 @@ function DockTile({ tile, size, isHovered, onMouseEnter, onMouseLeave, onClick, 
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          transform: `translateY(${liftY}px) scale(${scale})`,
           transformOrigin: 'bottom center',
           transition: prefersReducedMotion
             ? 'none'
-            : 'transform 160ms cubic-bezier(0.16, 1, 0.3, 1), filter 160ms ease',
+            : 'filter 160ms ease',
           flexShrink: 0,
           position: 'relative',
           overflow: 'hidden',
@@ -180,11 +179,29 @@ export default function GlassDock({ tiles, onTileClick, style }) {
   const labelTimerRef = useRef(null);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [pointerIndex, setPointerIndex] = useState(null);
+  const [canMagnify, setCanMagnify] = useState(false);
+  const [fitsMagnification, setFitsMagnification] = useState(false);
 
   useEffect(() => {
-    setPrefersReducedMotion(window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const pointer = window.matchMedia('(hover: hover) and (pointer: fine)');
+    const update = () => {
+      setPrefersReducedMotion(motion.matches);
+      setCanMagnify(pointer.matches);
+      setFitsMagnification(window.innerWidth - 158 >= tiles.length * (TILE_BASE + 7) + 62);
+    };
+    update();
+    motion.addEventListener('change', update);
+    pointer.addEventListener('change', update);
+    window.addEventListener('resize', update);
     setMounted(true);
-  }, []);
+    return () => {
+      motion.removeEventListener('change', update);
+      pointer.removeEventListener('change', update);
+      window.removeEventListener('resize', update);
+    };
+  }, [tiles.length]);
 
   const handleMouseEnter = useCallback((index) => {
     setHoveredIndex(index);
@@ -204,16 +221,25 @@ export default function GlassDock({ tiles, onTileClick, style }) {
     <div
       role="toolbar"
       aria-label="Application dock"
+      onPointerMove={(event) => {
+        if (event.pointerType === 'touch' || !canMagnify || prefersReducedMotion || !fitsMagnification) return;
+        const rect = event.currentTarget.getBoundingClientRect();
+        setPointerIndex((event.clientX - rect.left - 10) / (rect.width - 20) * tiles.length - 0.5);
+      }}
+      onPointerLeave={() => { setPointerIndex(null); handleMouseLeave(); }}
       style={{
         display: 'inline-flex',
+        boxSizing: 'border-box',
+        height: 62,
+        maxWidth: '100%',
         alignItems: 'flex-end',
-        gap: 9,
-        borderRadius: 22,
+        gap: 7,
+        borderRadius: 18,
         background: 'rgba(244, 247, 238, 0.24)',
         backgroundImage: 'linear-gradient(135deg, rgba(255,255,255,0.52) 0%, rgba(255,255,255,0.15) 48%, rgba(216,233,215,0.10) 100%)',
         border: '1px solid rgba(255,255,255,0.76)',
-        backdropFilter: 'none',
-        WebkitBackdropFilter: 'none',
+        backdropFilter: 'blur(20px) saturate(150%)',
+        WebkitBackdropFilter: 'blur(20px) saturate(150%)',
         boxShadow: '0 18px 42px rgba(31, 54, 37, 0.24), inset 0 1px 0 rgba(255,255,255,0.72), inset 0 -1px 0 rgba(79,112,84,0.10)',
         padding: '8px 10px',
         opacity: mounted ? 1 : 0,
@@ -228,8 +254,7 @@ export default function GlassDock({ tiles, onTileClick, style }) {
         <DockTile
           key={tile.id}
           tile={tile}
-          size={getMagnifiedSize(hoveredIndex, i)}
-          isHovered={hoveredIndex === i}
+          size={getMagnifiedSize(canMagnify && fitsMagnification && !prefersReducedMotion ? pointerIndex ?? hoveredIndex : null, i)}
           onMouseEnter={() => handleMouseEnter(i)}
           onMouseLeave={handleMouseLeave}
           onClick={onTileClick}

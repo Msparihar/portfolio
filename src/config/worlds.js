@@ -62,20 +62,6 @@ export const WORLDS = [
     brandText: 'ELDEN RING OS',
     desktopWatermark: 'TARNISHED',
     titleFormat: (title) => `「 ${title} 」`,
-    bootAccentColor: { text: '#d6bc72', ok: '#f0dc9c' },
-    bootLines: [
-      'ELDEN RING OS v1.0',
-      'Copyright (C) — The Lands Between',
-      '',
-      'Communing with the Erdtree.........OK',
-      'Forging Sites of Grace.............OK',
-      'Binding fog of war.................OK',
-      'Engraving silver runes.............OK',
-      'Igniting the grace.................OK',
-      '',
-      'Arise, Tarnished.',
-      'Put these foolish ambitions to rest...',
-    ],
     vars: {
       // Font vars
       '--dt-font-heading':         'Cinzel, serif',
@@ -165,20 +151,6 @@ export const WORLDS = [
     brandText: 'GHIBLI OS',
     desktopWatermark: null,
     titleFormat: (title) => `✿ ${title}`,
-    bootAccentColor: { text: '#4a7c59', ok: '#8bc49e' },
-    bootLines: [
-      'GHIBLI OS v1.0',
-      'Copyright (C) — The Spirit\'s Garden',
-      '',
-      'Planting seeds of creation.........OK',
-      'Growing the forest canopy..........OK',
-      'Awakening forest spirits...........OK',
-      'Warming the hearth.................OK',
-      'Opening the garden gate............OK',
-      '',
-      'Welcome to the forest.',
-      'Every pixel grows with care...',
-    ],
     vars: {
       // Font vars
       '--dt-font-heading':         'Newsreader, serif',
@@ -284,20 +256,6 @@ export const WORLDS = [
       intervalMs: 5 * 60 * 1000,
       order: ['north', 'kings-landing', 'nights-watch', 'dragonstone'],
     },
-    bootAccentColor: { text: '#4a9eda', ok: '#6bb8e8' },
-    bootLines: [
-      'WINTERFELL OS v1.0',
-      'House Stark — Winter Is Coming',
-      '',
-      'Forging Valyrian steel...........OK',
-      'Rallying the bannermen...........OK',
-      'Scouting beyond the Wall.........OK',
-      'Feeding the direwolves...........OK',
-      'Lighting the heart tree..........OK',
-      '',
-      'The North remembers.',
-      'Winter is coming...',
-    ],
     regions: {
       'north': {
         name: 'The North',
@@ -308,7 +266,6 @@ export const WORLDS = [
           vibe: 'winter',
           particles: { type: 'snow', count: 60, speed: 0.5, windX: 0.08 },
         },
-        bootAccentColor: { text: '#4a9eda', ok: '#6bb8e8' },
         vars: {
           '--dt-bg': '#0d1b2a',
           '--dt-surface': 'rgba(26, 58, 92, 0.85)',
@@ -373,7 +330,6 @@ export const WORLDS = [
           vibe: 'warm',
           particles: { type: 'petal', count: 30, speed: 0.35, windX: 0.15 },
         },
-        bootAccentColor: { text: '#c9a84c', ok: '#d4a574' },
         vars: {
           '--dt-bg': '#2a1008',
           '--dt-surface': 'rgba(60, 30, 15, 0.88)',
@@ -438,7 +394,6 @@ export const WORLDS = [
           vibe: 'blizzard',
           particles: { type: 'snow', count: 80, speed: 0.7, windX: 0.2 },
         },
-        bootAccentColor: { text: '#4a9eda', ok: '#c8dce8' },
         vars: {
           '--dt-bg': '#0a0a0a',
           '--dt-surface': 'rgba(26, 26, 46, 0.88)',
@@ -503,7 +458,6 @@ export const WORLDS = [
           vibe: 'volcanic',
           particles: { type: 'dust', count: 45, speed: 0.45, windX: 0.1 },
         },
-        bootAccentColor: { text: '#c43c2c', ok: '#e8651a' },
         vars: {
           '--dt-bg': '#1a1012',
           '--dt-surface': 'rgba(40, 20, 25, 0.88)',

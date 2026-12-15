@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { useWindowStore, APP_DEFAULTS } from '@/store/windowStore';
 import Window from './Window';
+import ResumeRequest from '@/components/resume/ResumeRequest';
 import { getCurrentWorldId, getWorldAppTitle, createWorldChangeListener } from '@/config/worldContent';
 
 // Terminal requires its own context provider — lazy load both together
@@ -37,6 +38,8 @@ const Whisperwell = dynamic(() => import('@/components/apps/Whisperwell'), { ssr
 
 function getAppContent(appId) {
   switch (appId) {
+    case 'resume':
+      return <ResumeRequest />;
     case 'terminal':
       return <TerminalApp />;
     case 'filemanager':

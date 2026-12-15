@@ -1,0 +1,15 @@
+.request { padding: 26px; overflow-y: auto; color: var(--dt-text, #2f4937); font-family: var(--font-geist), Arial, sans-serif; font-size: 15px; line-height: 1.6; }
+.request h3 { margin: 0 0 12px; font-size: 24px; font-weight: 600; }
+.request p { margin: 0 0 20px; }
+.request form { display: flex; flex-direction: column; gap: 10px; }
+.request label { font-weight: 600; }
+.request input { min-width: 0; width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid #708570; border-radius: 8px; background: #fffdf8; color: #203b2a; font: inherit; }
+.request button { min-height: 46px; border: 0; border-radius: 9px; padding: 11px 18px; background: #315d43; color: white; font: inherit; cursor: pointer; }
+.request input:focus-visible, .request button:focus-visible { outline: 3px solid #739d7d; outline-offset: 3px; }
+.request button:disabled { opacity: .65; cursor: wait; }
+.request .note { font-size: 12px; margin-bottom: 8px; }
+.request .error { color: #a02727; }
+.request .error p { margin: 0 0 6px; }
+.request a { text-decoration: underline; text-underline-offset: 3px; }
+.request .success { padding: 16px; background: #e4f0df; color: #23462d; border-radius: 9px; }
+@media (max-width: 767px) { .request { padding: 0 0 24px; color: #203b2a; } .request input { font-size: 16px; } }

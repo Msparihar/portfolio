@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, ArrowUpRight, BriefcaseBusiness, FileText, Githu
 import portfolio from '@/config/portfolio.json';
 import LeafMark from './LeafMark';
 import styles from './MobilePortfolio.module.css';
+import ResumeRequest from '@/components/resume/ResumeRequest';
 
 const projects = portfolio.projects.filter(project => !project._disabled);
 const novel = projects.find(project => project.name.startsWith('Novel Writing'));
@@ -14,14 +15,14 @@ const summaries = {
   [novel?.name]: 'A LLaMA model for fiction.',
 };
 const slug = project => project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-$/, '');
-const titles = { work: 'Selected work', me: 'A little about me', menu: 'Explore', contact: 'Get in touch', resume: 'Résumé' };
+const titles = { work: 'Selected work', me: 'A little about me', menu: 'Explore', contact: 'Get in touch', resume: 'Résumé', experience: 'Experience' };
 
 function readLocation() {
   const hash = window.location.hash.slice(1);
   if (Object.hasOwn(titles, hash)) return hash;
   if (hash.startsWith('project/')) return projects.some(project => slug(project) === hash.slice(8)) ? hash : 'work';
   const app = new URLSearchParams(window.location.search).get('app');
-  return { projects: 'work', about: 'me', contact: 'contact', experience: 'resume', resume: 'resume' }[app] || 'home';
+  return { projects: 'work', about: 'me', contact: 'contact', experience: 'experience', resume: 'resume' }[app] || 'home';
 }
 
 function ProjectMedia({ project, detail = false }) {
@@ -42,7 +43,6 @@ function ExternalLink({ href, children, className }) {
 
 export default function MobilePortfolio() {
   const [view, setView] = useState('home');
-  const [landscapeReady, setLandscapeReady] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [dragHeight, setDragHeight] = useState(null);
   const dragRef = useRef(null);
@@ -51,11 +51,10 @@ export default function MobilePortfolio() {
   const menuRef = useRef(null);
   const workRef = useRef(null);
   const returnFocusRef = useRef(null);
-  const wallpaperRef = useRef(null);
   const sheetFrameRef = useRef(null);
   const selectedProject = view.startsWith('project/') ? projects.find(project => slug(project) === view.slice(8)) : null;
   const open = view !== 'home';
-  const selectedDock = view === 'work' || selectedProject ? 'work' : ['me', 'resume', 'contact'].includes(view) ? 'me' : 'home';
+  const selectedDock = view === 'work' || selectedProject ? 'work' : ['me', 'resume', 'experience', 'contact'].includes(view) ? 'me' : 'home';
 
   function navigate(next) {
     if (next === view) return;
@@ -105,7 +104,6 @@ export default function MobilePortfolio() {
     restore();
     window.addEventListener('popstate', restore);
     window.addEventListener('hashchange', restore);
-    if (wallpaperRef.current?.complete) setLandscapeReady(true);
     return () => {
       window.removeEventListener('popstate', restore);
       window.removeEventListener('hashchange', restore);
@@ -150,8 +148,7 @@ export default function MobilePortfolio() {
 
   return (
     <main className={styles.portfolio}>
-      <img ref={wallpaperRef} className={styles.landscape} src="/images/worlds/ghibli/mobile-landscape.webp" alt="" fetchPriority="high" onLoad={() => setLandscapeReady(true)} onError={() => setLandscapeReady(true)} />
-      {!landscapeReady && <div className={styles.loader} role="status"><LeafMark /><span>Opening a little world…</span></div>}
+      <img className={styles.landscape} src="/images/worlds/ghibli/mobile-landscape.webp" alt="" fetchPriority="high" />
       <header className={styles.header}>
         <button className={styles.brand} onClick={() => navigate('home')} aria-label="Manish Singh — Home"><LeafMark /><span>Manish Singh</span></button>
         <button ref={menuRef} className={styles.iconButton} aria-label={view === 'menu' ? 'Close navigation' : 'Open navigation'} aria-expanded={view === 'menu'} aria-controls={view === 'menu' ? 'mobile-sheet' : undefined} onClick={() => navigate(view === 'menu' ? 'home' : 'menu')}><Menu size={26} /></button>
@@ -165,7 +162,7 @@ export default function MobilePortfolio() {
 
       {open && <>
         <button className={styles.backdrop} onClick={dismiss} aria-label="Dismiss panel" tabIndex={-1} />
-        <section ref={sheetFrameRef} id="mobile-sheet" role="dialog" aria-labelledby="mobile-sheet-title" style={dragHeight === null ? undefined : { height: dragHeight }} className={`${styles.sheet} ${styles.glass} ${view === 'menu' ? styles.menuSheet : ''} ${selectedProject || ['me', 'resume', 'contact'].includes(view) ? styles.tallSheet : ''} ${expanded && view !== 'menu' ? styles.expandedSheet : ''} ${dragHeight !== null ? styles.draggingSheet : ''}`}>
+        <section ref={sheetFrameRef} id="mobile-sheet" role="dialog" aria-labelledby="mobile-sheet-title" style={dragHeight === null ? undefined : { height: dragHeight }} className={`${styles.sheet} ${styles.glass} ${view === 'menu' ? styles.menuSheet : ''} ${selectedProject || ['me', 'resume', 'experience', 'contact'].includes(view) ? styles.tallSheet : ''} ${expanded && view !== 'menu' ? styles.expandedSheet : ''} ${dragHeight !== null ? styles.draggingSheet : ''}`}>
           <div className={`${styles.sheetHeader} ${view !== 'menu' ? styles.draggableHeader : ''}`} onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={() => { dragRef.current = null; setDragHeight(null); }}>
           {view !== 'menu' && <button data-drag-handle className={styles.dragHandle} aria-label={expanded ? 'Collapse panel' : 'Expand panel to fullscreen'} aria-expanded={expanded} onClick={() => setExpanded(value => !value)}><span className={styles.handle} aria-hidden="true" /></button>}
           <div className={styles.sheetTop}>
@@ -202,15 +199,17 @@ export default function MobilePortfolio() {
             <ul className={styles.tags}>{['Python', 'React / Next.js', 'TypeScript', 'Voice agents', 'LangGraph', 'FastAPI', 'AWS'].map(skill => <li key={skill}>{skill}</li>)}</ul>
             <div className={styles.actions}><button className={styles.primaryButton} onClick={() => navigate('contact')}>Get in touch<ArrowRight size={18} /></button><button className={styles.textLink} onClick={() => navigate('resume')}>Résumé<ArrowRight size={18} /></button></div>
             <div className={styles.socialLinks}>{portfolio.socials.slice(0, 2).map(social => <ExternalLink key={social.platform} className={styles.textLink} href={social.url}>{social.platform}</ExternalLink>)}</div>
+            <button className={styles.textLink} onClick={() => navigate('experience')}>View experience<ArrowRight size={18} /></button>
           </div>}
 
           {view === 'menu' && <nav className={styles.menuList} aria-label="Explore portfolio">
-            {[['home', House, 'Home', 'Back to the landscape'], ['work', BriefcaseBusiness, 'Work', 'Projects and experiments'], ['me', UserRound, 'Me', 'A little about me'], ['contact', Mail, 'Contact', 'Start a conversation'], ['resume', FileText, 'Résumé', 'Experience and skills']].map(([target, Icon, label, caption]) => <button key={target} onClick={() => navigate(target)}><Icon size={20} /><span>{label}<small>{caption}</small></span><ArrowRight size={17} /></button>)}
+            {[['home', House, 'Home', 'Back to the landscape'], ['work', BriefcaseBusiness, 'Work', 'Projects and experiments'], ['me', UserRound, 'Me', 'A little about me'], ['contact', Mail, 'Contact', 'Start a conversation'], ['resume', FileText, 'Résumé', 'Request a copy by email']].map(([target, Icon, label, caption]) => <button key={target} onClick={() => navigate(target)}><Icon size={20} /><span>{label}<small>{caption}</small></span><ArrowRight size={17} /></button>)}
           </nav>}
 
           {view === 'contact' && <div className={styles.body}><p className={styles.subtitle}>Let’s make something useful.</p><p>Have a project in mind, a question, or just want to say hello? I’d love to hear from you.</p>{contactLinks()}</div>}
 
-          {view === 'resume' && <div className={styles.body}>
+          {view === 'resume' && <ResumeRequest />}
+          {view === 'experience' && <div className={styles.body}>
             <p className={styles.subtitle}>Experience, skills, and education.</p>
             <h3>Experience</h3>{portfolio.experience.map(job => <article className={styles.resumeEntry} key={`${job.company}-${job.position}`}><h4>{job.position}</h4><span>{job.company} · {job.duration}</span><p>{job.description}</p></article>)}
             <h3>Skills</h3>{Object.entries(portfolio.skills).map(([category, skills]) => <div className={styles.skillGroup} key={category}><h4>{{languages: 'Languages', frameworks: 'Frameworks', tools: 'Tools', ai_ml: 'AI & machine learning'}[category]}</h4><p>{skills.join(' · ')}</p></div>)}

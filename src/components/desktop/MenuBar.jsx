@@ -115,10 +115,6 @@ export default function MenuBar({ slimMode = false }) {
   const focusedId = windows.find((w) => w.zIndex >= nextZIndex - 1 && !w.isMinimized)?.id ?? null;
 
   const handleNavClick = (action) => {
-    if (action === 'resume') {
-      window.open('/resume.pdf', '_blank', 'noopener,noreferrer');
-      return;
-    }
     openWindow(action);
   };
 
