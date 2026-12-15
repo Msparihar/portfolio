@@ -82,6 +82,8 @@ const KNOWN_HOST_TARGETS = {
   'www.hashnode.com': 'hashnode',
   'huggingface.co': 'huggingface',
   'blog.futuresmart.ai': 'blog_futuresmart',
+  'novelraven.com': 'novel_reader',
+  'www.novelraven.com': 'novel_reader',
   'novels.manishsingh.tech': 'novel_reader',
   'reddichat.manishsingh.tech': 'reddichat',
   'linkflow.manishsingh.tech': 'linkflow',

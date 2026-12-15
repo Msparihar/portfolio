@@ -348,6 +348,22 @@ describe('analyticsClient pure helpers', () => {
 
     expect(
       classifyLinkElement(
+        makeAnchor({ href: 'https://novelraven.com/' }),
+        'https://manishsingh.tech',
+        { section: null }
+      )
+    ).toEqual({ eventName: 'external_click', target: 'novel_reader' });
+
+    expect(
+      classifyLinkElement(
+        makeAnchor({ href: 'https://www.novelraven.com/' }),
+        'https://manishsingh.tech',
+        { section: null }
+      )
+    ).toEqual({ eventName: 'external_click', target: 'novel_reader' });
+
+    expect(
+      classifyLinkElement(
         makeAnchor({ href: 'https://manishsingh.tech/projects' }),
         'https://manishsingh.tech',
         { section: null }
