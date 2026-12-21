@@ -960,6 +960,7 @@ export default function MobilePortfolio({ onLaunchOs }) {
           </div>
         </footer>
       </div>
+      <div className={styles.footerLake} aria-hidden="true" />
     </div>
   );
 }
