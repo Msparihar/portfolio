@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react';
+import { holidayEndsAt } from './holidayCutoff';
 import styles from './MobilePortfolio.module.css';
-
-const snowEndsAt = Date.parse('2027-01-06T00:00:00+05:30');
 
 function createFlakeShape() {
   const shape = new Path2D();
@@ -22,7 +21,7 @@ export default function HomeSnow() {
   const canvasRef = useRef(null);
 
   useEffect(() => {
-    if (Date.now() >= snowEndsAt) return;
+    if (Date.now() >= holidayEndsAt) return;
 
     const canvas = canvasRef.current;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -64,7 +63,7 @@ export default function HomeSnow() {
     }
 
     function draw(time) {
-      if (Date.now() >= snowEndsAt) {
+      if (Date.now() >= holidayEndsAt) {
         stop();
         return;
       }
@@ -104,7 +103,7 @@ export default function HomeSnow() {
 
     function syncAnimation() {
       stop();
-      if (motion.matches || document.hidden || Date.now() >= snowEndsAt) return;
+      if (motion.matches || document.hidden || Date.now() >= holidayEndsAt) return;
       resize();
       frame = requestAnimationFrame(draw);
     }
@@ -120,7 +119,7 @@ export default function HomeSnow() {
     motion.addEventListener('change', syncAnimation);
     document.addEventListener('visibilitychange', syncAnimation);
     window.addEventListener('resize', syncAnimation);
-    const timer = window.setTimeout(expire, snowEndsAt - Date.now());
+    const timer = window.setTimeout(expire, holidayEndsAt - Date.now());
     return () => {
       window.clearTimeout(timer);
       expire();

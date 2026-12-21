@@ -8,11 +8,38 @@ import { notifyRouteChange } from '@/lib/analyticsClient';
 import { FALLBACK_AUDIENCE, formatAudienceCount, formatAudiencePeriod } from '@/lib/audience';
 import LeafMark from './LeafMark';
 import HomeSnow from './HomeSnow';
+import { holidayEndsAt } from './holidayCutoff';
 import { AppearanceIcon, DiagArrow, ProjectMark, SttGoMark } from './ProjectMarks';
 import styles from './MobilePortfolio.module.css';
 
 const THEME_STORAGE_KEY = 'mobile-portfolio-theme';
 const audienceCountFormat = new Intl.NumberFormat('en-US');
+
+function SantaHat() {
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    let timer;
+
+    function syncVisibility() {
+      window.clearTimeout(timer);
+      const remaining = holidayEndsAt - Date.now();
+      setVisible(remaining > 0);
+      if (remaining > 0) {
+        timer = window.setTimeout(syncVisibility, Math.min(remaining, 2_147_483_647));
+      }
+    }
+
+    syncVisibility();
+    document.addEventListener('visibilitychange', syncVisibility);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', syncVisibility);
+    };
+  }, []);
+
+  return visible && <img className={styles.santaHat} src="/images/mobile/santa-hat.webp" alt="" />;
+}
 
 const projects = portfolio.projects.filter(project => !project._disabled);
 const blogs = portfolio.blogs || [];
@@ -410,6 +437,7 @@ export default function MobilePortfolio({ onLaunchOs }) {
                     alt="Manish Singh Parihar"
                     fetchPriority="high"
                   />
+                  <SantaHat />
                 </div>
                 <div className={styles.introCopy}>
                   <p className={styles.greeting}>Hello, I’m</p>
@@ -675,6 +703,7 @@ export default function MobilePortfolio({ onLaunchOs }) {
                     height={180}
                     alt="Manish Singh Parihar"
                   />
+                  <SantaHat />
                 </div>
                 <div>
                   <h1 id="subpage-heading" ref={subHeadingRef} tabIndex={-1} className={styles.aboutName}>
