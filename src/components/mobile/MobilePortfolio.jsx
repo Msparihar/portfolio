@@ -7,6 +7,7 @@ import ResumeRequest from '@/components/resume/ResumeRequest';
 import { notifyRouteChange } from '@/lib/analyticsClient';
 import { FALLBACK_AUDIENCE, formatAudienceCount, formatAudiencePeriod } from '@/lib/audience';
 import LeafMark from './LeafMark';
+import HomeSnow from './HomeSnow';
 import { AppearanceIcon, DiagArrow, ProjectMark, SttGoMark } from './ProjectMarks';
 import styles from './MobilePortfolio.module.css';
 
@@ -322,6 +323,7 @@ export default function MobilePortfolio({ onLaunchOs }) {
 
   return (
     <div ref={containerRef} className={styles.portfolio} data-theme={theme}>
+      {isHome && <HomeSnow />}
       <div className={styles.shell}>
         {isHome && (
           <div className={styles.masthead} aria-hidden="true">
