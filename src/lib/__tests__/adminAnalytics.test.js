@@ -22,6 +22,7 @@ describe("adminAnalytics sanitizePath", () => {
     expect(sanitizePath("/#project/stt-go")).toBe("/project/stt-go");
     expect(sanitizePath("/#project/STT-Go/")).toBe("/project/stt-go");
     expect(sanitizePath("/#project/novel-reader")).toBe("/project/novel-reader");
+    expect(sanitizePath("/#project/novelraven")).toBe("/project/novelraven");
     expect(sanitizePath("/#project/novel-writing-ai-with-llama-3-1")).toBe(
       "/project/novel-writing-ai-with-llama-3-1"
     );
@@ -82,6 +83,7 @@ describe("adminAnalytics sanitizePath", () => {
   test("formats labels clearly for normalized sections, projects, and OS worlds", () => {
     expect(formatPageLabel("/#work")).toBe("Work");
     expect(formatPageLabel("/#project/stt-go")).toBe("Project: STT-Go");
+    expect(formatPageLabel("/#project/novelraven")).toBe("Project: NovelRaven");
     expect(formatPageLabel("/?os=ghibli")).toBe("Ghibli OS");
     expect(formatPageLabel("/?os=elden-ring")).toBe("Elden Ring OS");
     expect(formatPageLabel("/?os=got")).toBe("Game of Thrones OS");

@@ -283,12 +283,13 @@ function slugifyProjectName(name) {
     .slice(0, 64);
 }
 
-const PROJECT_LABELS_BY_SLUG = new Map(
-  (portfolio.projects || [])
+const PROJECT_LABELS_BY_SLUG = new Map([
+  ...(portfolio.projects || [])
     .filter((project) => !project._disabled && typeof project?.name === "string")
     .map((project) => [slugifyProjectName(project.name), project.name.trim()])
-    .filter(([slug, name]) => Boolean(slug && name))
-);
+    .filter(([slug, name]) => Boolean(slug && name)),
+  ["novel-reader", "NovelRaven"],
+]);
 
 const KNOWN_PROJECT_SLUGS = new Set(PROJECT_LABELS_BY_SLUG.keys());
 

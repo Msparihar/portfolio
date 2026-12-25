@@ -5,7 +5,6 @@ import { ArrowLeft, BriefcaseBusiness, FileText, Github, House, Linkedin, Mail, 
 import portfolio from '@/config/portfolio.json';
 import ResumeRequest from '@/components/resume/ResumeRequest';
 import { notifyRouteChange } from '@/lib/analyticsClient';
-import { FALLBACK_AUDIENCE, formatAudienceCount, formatAudiencePeriod } from '@/lib/audience';
 import LeafMark from './LeafMark';
 import HomeSnow from './HomeSnow';
 import { holidayEndsAt } from './holidayCutoff';
@@ -13,7 +12,6 @@ import { AppearanceIcon, DiagArrow, ProjectMark, SttGoMark } from './ProjectMark
 import styles from './MobilePortfolio.module.css';
 
 const THEME_STORAGE_KEY = 'mobile-portfolio-theme';
-const audienceCountFormat = new Intl.NumberFormat('en-US');
 
 function SantaHat() {
   const [visible, setVisible] = useState(false);
@@ -43,30 +41,16 @@ function SantaHat() {
 
 const projects = portfolio.projects.filter(project => !project._disabled);
 const blogs = portfolio.blogs || [];
-const novelReader = projects.find(project => project.name === 'Novel Reader');
 const novelWriting = projects.find(project => project.name.startsWith('Novel Writing'));
 const slug = project => project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-$/, '');
+const PROJECT_SLUG_ALIASES = { 'novel-reader': 'novelraven' };
+const resolveProjectSlug = value => PROJECT_SLUG_ALIASES[value] || value;
 
 const SELECTED_WORK_CONFIG = [
   { name: 'STT-Go', note: 'Voice typing' },
-  { name: 'Novel Reader' },
+  { name: 'NovelRaven', note: '180,000+ users' },
   { name: 'ReddiChat', note: 'Reddit search' },
 ];
-
-let audienceRequest;
-
-function loadAudience() {
-  audienceRequest ??= fetch('/api/audience')
-    .then(response => response.ok ? response.json() : null)
-    .then(value => {
-      if (!value || !Number.isSafeInteger(value.count) || value.count < 0) return FALLBACK_AUDIENCE;
-      if (typeof value.startDate !== 'string' || typeof value.endDate !== 'string') return FALLBACK_AUDIENCE;
-      formatAudiencePeriod(value);
-      return value;
-    })
-    .catch(() => FALLBACK_AUDIENCE);
-  return audienceRequest;
-}
 
 const selectedWork = SELECTED_WORK_CONFIG
   .map(item => {
@@ -83,7 +67,7 @@ const orderedProjects = [
 
 const summaries = {
   'STT-Go': 'Offline push-to-talk voice typing for Mac and Windows.',
-  'Novel Reader': 'Free web reader across 33,000+ novels and 20M chapters.',
+  NovelRaven: '180,000+ community users across 33,000+ novels and 20M chapters.',
   ReddiChat: 'Answers grounded in live Reddit discussions.',
   [novelWriting?.name]: 'A fine-tuned LLaMA 3.1 model for fiction.',
 };
@@ -115,7 +99,7 @@ function readLocation() {
   const hash = rawHash === 'me' ? 'about' : rawHash;
   if (VALID_VIEWS.has(hash)) return hash;
   if (hash.startsWith('project/')) {
-    const targetSlug = hash.slice(8);
+    const targetSlug = resolveProjectSlug(hash.slice(8));
     return projects.some(project => slug(project) === targetSlug) ? `project/${targetSlug}` : 'work';
   }
   const app = new URLSearchParams(window.location.search).get('app')?.toLowerCase();
@@ -208,22 +192,13 @@ export default function MobilePortfolio({ onLaunchOs }) {
   const [view, setView] = useState('home');
   const [theme, setTheme] = useState('dark');
   const [activeTag, setActiveTag] = useState('All');
-  const [audience, setAudience] = useState(FALLBACK_AUDIENCE);
   const containerRef = useRef(null);
   const subHeadingRef = useRef(null);
   const returnFocusRef = useRef(null);
   const previousViewRef = useRef('home');
 
-  useEffect(() => {
-    let mounted = true;
-    loadAudience().then(value => {
-      if (mounted) setAudience(value);
-    });
-    return () => { mounted = false; };
-  }, []);
-
   const selectedProject = view.startsWith('project/')
-    ? projects.find(project => slug(project) === view.slice(8)) || null
+    ? projects.find(project => slug(project) === resolveProjectSlug(view.slice(8))) || null
     : null;
 
   const isHome = view === 'home';
@@ -502,7 +477,7 @@ export default function MobilePortfolio({ onLaunchOs }) {
                         </span>
                         <span className={styles.selectedRight}>
                           <span className={styles.selectedNote}>
-                            {item.project === novelReader ? formatAudienceCount(audience.count) : item.note}
+                            {item.note}
                           </span>
                           <DiagArrow size={16} className={styles.rowArrow} />
                         </span>
@@ -578,13 +553,6 @@ export default function MobilePortfolio({ onLaunchOs }) {
               </div>
 
               <p className={styles.prose}>{selectedProject.description}</p>
-              {selectedProject === novelReader && (
-                <p className={styles.prose}>
-                  Cloudflare estimated {audienceCountFormat.format(audience.count)} unique visitors across manishsingh.tech
-                  for {formatAudiencePeriod(audience)} (UTC). This includes all subdomains.
-                  {audience === FALLBACK_AUDIENCE && ' This is the saved estimate.'}
-                </p>
-              )}
 
               <ul className={styles.tags} aria-label="Technologies">
                 {selectedProject.techStack.map(skill => (

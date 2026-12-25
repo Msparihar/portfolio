@@ -60,7 +60,7 @@ export function ReddiChatMark({ size = 22, className }) {
 
 export function ProjectMark({ name, size = 22, className }) {
   if (name === 'STT-Go') return <SttGoMark size={size} className={className} />;
-  if (name === 'Novel Reader') return <NovelReaderMark size={size} className={className} />;
+  if (name === 'NovelRaven' || name === 'Novel Reader') return <NovelReaderMark size={size} className={className} />;
   if (name === 'ReddiChat') return <ReddiChatMark size={size} className={className} />;
   return null;
 }

@@ -112,12 +112,13 @@ export function slugifyProject(name) {
     .slice(0, 64);
 }
 
-const DEFAULT_PROJECT_SLUGS = new Set(
-  (portfolio.projects || [])
+const DEFAULT_PROJECT_SLUGS = new Set([
+  ...(portfolio.projects || [])
     .filter((project) => !project._disabled)
     .map((project) => slugifyProject(project.name))
-    .filter(Boolean)
-);
+    .filter(Boolean),
+  'novel-reader',
+]);
 
 export function isAdminPath(pathname) {
   const normalized = String(pathname || '').trim().toLowerCase();

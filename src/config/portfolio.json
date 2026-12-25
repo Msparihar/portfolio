@@ -80,8 +80,9 @@
   ],
   "projects": [
     {
-      "name": "Novel Reader",
-      "description": "A free web reader for a library of more than 33,000 novels and 20 million chapters. Search by title, author or genre, browse rankings and the latest chapter updates, and set the font, width and theme to suit you. Bookmarks and reading history work without an account, and signing in lets you join the discussion under each chapter.",
+      "name": "NovelRaven",
+      "badge": "180,000+ users",
+      "description": "A free web reader serving 180,000+ community users across the NovelRaven platform, with a library of more than 33,000 novels and 20 million chapters. Search by title, author, or genre, browse rankings and the latest chapter updates, and set the font, width, and theme to suit you. Bookmarks and reading history work without an account, and signing in lets you join the discussion under each chapter.",
       "image": "/images/optimized/novel-reader.webp",
       "techStack": [
         "Next.js 15",

@@ -328,7 +328,7 @@ function GroveCard({ project, dirId, hovered, onHover }) {
   const isLive = project.live && project.live !== project.github;
   const url = project.live || project.github;
   const openProject = useOpenProject(url, project.name);
-  const meta = isLive ? 'live' : `${(project.techStack || []).length} skills`;
+  const meta = project.badge || (isLive ? 'live' : `${(project.techStack || []).length} skills`);
 
   const openUrl = (e, target, kind) => {
     e.stopPropagation();
