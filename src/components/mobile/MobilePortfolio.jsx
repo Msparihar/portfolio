@@ -328,6 +328,8 @@ export default function MobilePortfolio({ onLaunchOs }) {
       {isHome && <HomeSnow />}
       {isHome && (
         <div className={styles.masthead} aria-hidden="true">
+          {/* Chrome's preload scanner can run at width 0, so the files live only in
+              guarded sources. Otherwise desktop also downloads the phone picture. */}
           <picture>
             <source
               media="(min-width: 481px)"
@@ -336,11 +338,16 @@ export default function MobilePortfolio({ onLaunchOs }) {
               width={2880}
               height={703}
             />
-            <img
-              className={styles.mastheadImage}
-              src="/images/mobile/blue-horizon-masthead.webp"
+            <source
+              media="(min-width: 1px)"
+              srcSet="/images/mobile/blue-horizon-masthead.webp"
+              type="image/webp"
               width={1170}
               height={519}
+            />
+            <img
+              className={styles.mastheadImage}
+              src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="
               alt=""
               fetchPriority="high"
               decoding="async"

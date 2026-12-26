@@ -167,7 +167,7 @@ export default function RootLayout({ children }) {
         <link rel="dns-prefetch" href="//images.unsplash.com" />
         <link rel="dns-prefetch" href="//res.cloudinary.com" />
         {/* Preload first-paint LCP asset: Blue Horizon banner */}
-        <link rel="preload" as="image" href="/images/mobile/blue-horizon-masthead.webp" type="image/webp" media="(max-width: 480px)" />
+        <link rel="preload" as="image" href="/images/mobile/blue-horizon-masthead.webp" type="image/webp" media="(min-width: 1px) and (max-width: 480px)" />
         <link rel="preload" as="image" href="/images/mobile/blue-horizon-masthead-wide.webp" type="image/webp" media="(min-width: 481px)" />
       </head>
       <body suppressHydrationWarning>
