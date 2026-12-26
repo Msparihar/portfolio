@@ -326,9 +326,16 @@ export default function MobilePortfolio({ onLaunchOs }) {
   return (
     <div ref={containerRef} className={styles.portfolio} data-theme={theme}>
       {isHome && <HomeSnow />}
-      <div className={styles.shell}>
-        {isHome && (
-          <div className={styles.masthead} aria-hidden="true">
+      {isHome && (
+        <div className={styles.masthead} aria-hidden="true">
+          <picture>
+            <source
+              media="(min-width: 481px)"
+              srcSet="/images/mobile/blue-horizon-masthead-wide.webp"
+              type="image/webp"
+              width={2880}
+              height={703}
+            />
             <img
               className={styles.mastheadImage}
               src="/images/mobile/blue-horizon-masthead.webp"
@@ -338,10 +345,11 @@ export default function MobilePortfolio({ onLaunchOs }) {
               fetchPriority="high"
               decoding="async"
             />
-            <div className={styles.mastheadFalloff} />
-          </div>
-        )}
-
+          </picture>
+          <div className={styles.mastheadFalloff} />
+        </div>
+      )}
+      <div className={styles.shell}>
         <header className={`${styles.header} ${!isHome ? styles.subHeader : ''}`}>
           <button
             type="button"

@@ -177,6 +177,26 @@
   background: linear-gradient(to bottom, transparent 52%, var(--bg) 100%);
 }
 
+/* Above phone width: full-bleed panorama like .footerLake, anchored right so
+   the watchtower stays in frame when the sides are cropped */
+@media (min-width: 481px) {
+  .masthead {
+    height: min(max(24.4vw, 240px), 52svh, 520px);
+    aspect-ratio: auto;
+    max-height: none;
+    background: var(--bg);
+  }
+
+  .mastheadImage {
+    object-position: right 20%;
+    mix-blend-mode: lighten;
+  }
+
+  .mastheadFalloff {
+    background: linear-gradient(to bottom, transparent 58%, var(--bg) 100%);
+  }
+}
+
 /* Header & Navigation */
 .header {
   position: relative;
@@ -1237,29 +1257,6 @@
 @media (min-width: 768px) {
   .shell {
     max-width: 740px;
-  }
-
-  .masthead {
-    width: calc(100% - 72px);
-    margin: 22px 36px 0;
-    aspect-ratio: 1170 / 519;
-    max-height: none;
-    background: var(--bg);
-    border-radius: 10px 10px 0 0;
-  }
-
-  .mastheadImage {
-    object-fit: contain;
-    object-position: center top;
-    mix-blend-mode: lighten;
-  }
-
-  .portfolio[data-theme="light"] .mastheadImage {
-    mix-blend-mode: multiply;
-  }
-
-  .mastheadFalloff {
-    background: linear-gradient(to bottom, transparent 58%, var(--bg) 100%);
   }
 
   .header {
