@@ -1,3 +1,5 @@
+import Image from 'next/image';
+
 export function SttGoMark({ size = 22, className }) {
   return (
     <svg
@@ -20,20 +22,15 @@ export function SttGoMark({ size = 22, className }) {
 
 export function NovelReaderMark({ size = 22, className }) {
   return (
-    <svg
+    <Image
+      src="/images/projects/novelraven-mark.webp"
+      alt=""
       className={className}
       width={size}
       height={size}
-      viewBox="0 0 22 22"
-      fill="none"
-      aria-hidden="true"
-    >
-      <rect width="22" height="22" rx="5.5" fill="#8156E9" />
-      <path
-        d="M3 5.5C5.67 4.5 8.08 4.83 10.25 6.5V17C8.08 15.33 5.67 15 3 16V5.5ZM19 5.5C16.33 4.5 13.92 4.83 11.75 6.5V17C13.92 15.33 16.33 15 19 16V5.5Z"
-        fill="#FFFFFF"
-      />
-    </svg>
+      style={{ borderRadius: '25%' }}
+      unoptimized
+    />
   );
 }
 
